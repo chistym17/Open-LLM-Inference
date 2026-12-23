@@ -1,0 +1,4450 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Experiment guide | Inference Lab</title>
+    <link rel="stylesheet" href="lab.css" />
+  </head>
+  <body id="overview">
+    <header class="wrap">
+      <a class="brand" href="index.html#overview"
+        ><svg width="34" height="34" viewBox="0 0 34 34" fill="#205be5">
+          <path
+            d="M1 10 17 2 33 10 17 18Z M1 17 5 15 17 21 29 15 33 17 17 25Z M1 24 5 22 17 28 29 22 33 24 17 32Z"
+          /></svg
+        >Inference Lab</a
+      >
+      <nav>
+        <a href="index.html#overview">Overview</a
+        ><a href="index.html#engine">Engine</a
+        ><a href="index.html#serving">Serving</a
+        ><a href="index.html#cost">Cost</a>
+      </nav>
+      <a class="guide" href="index.html">← Results</a
+      ><a class="repo" href="https://github.com/chistym17/llm-inference-lab"
+        >GitHub ↗</a
+      >
+    </header>
+    <main class="manual">
+      <div class="wrap book">
+        <aside>
+          <h2>Experiment guide</h2>
+          <input
+            type="search"
+            placeholder="Search 19 steps…"
+            aria-label="Search experiment notes"
+          />
+          <details open>
+            <summary>Browse steps</summary>
+            <div id="chapters">
+              <h3>01 / Engine</h3>
+              <a href="#engine-1"><span>01</span>Transformers baseline</a
+              ><a href="#engine-2"><span>02</span>Benchmark framework</a
+              ><a href="#engine-3"><span>03</span>vLLM integration</a
+              ><a href="#engine-4"><span>04</span>Concurrency</a
+              ><a href="#engine-5"><span>05</span>Context and KV cache</a
+              ><a href="#engine-6"><span>06</span>Scheduler pressure</a
+              ><a href="#engine-7"><span>07</span>GPU and batching</a
+              ><a href="#engine-8"><span>08</span>Attention and prefill</a
+              ><a href="#engine-9"><span>09</span>Quantization</a
+              ><a href="#engine-10"><span>10</span>Engine review</a>
+              <h3>02 / Serving</h3>
+              <a href="#serving-1"><span>01</span>Serving path</a
+              ><a href="#serving-2"><span>02</span>Instrumentation</a
+              ><a href="#serving-3"><span>03</span>Streaming</a
+              ><a href="#serving-4"><span>04</span>Load testing</a
+              ><a href="#serving-5"><span>05</span>Admission control</a
+              ><a href="#serving-6"><span>06</span>Timeouts and cancellation</a
+              ><a href="#serving-7"><span>07</span>Observability</a
+              ><a href="#serving-8"><span>08</span>Capacity and cost</a
+              ><a href="#serving-9"><span>09</span>Readiness review</a>
+            </div>
+            <p hidden>No matching steps</p>
+          </details>
+        </aside>
+        <div class="reader">
+          <div class="row progress">
+            <small></small
+            ><a href="index.html#engine">Interactive benchmarks ↗</a>
+          </div>
+          <article id="engine-1">
+            <div class="phase">Engine · Step 01</div>
+            <h1>Transformers baseline</h1>
+            <div class="intro">
+              <h3>How fast is one request?</h3>
+              <p>
+                I timed prompt processing and generation separately. An 11-token
+                prompt produced 100 tokens at 18.29 tokens per second. This
+                established a reference for one workload on the T4.
+              </p>
+            </div>
+            <div class="row">
+              <h3>Experiment notes</h3>
+              <a
+                href="https://github.com/chistym17/llm-inference-lab/tree/main/experiments/01_baseline"
+                >GitHub source ↗</a
+              >
+            </div>
+            <div class="notes">
+              <h2>Objective</h2>
+              <p>
+                Establish a raw Hugging Face Transformers inference baseline for
+                <code>Qwen/Qwen2.5-1.5B-Instruct</code> on an NVIDIA T4 GPU.
+              </p>
+              <p>The baseline measures:</p>
+              <ul>
+                <li>Input token count</li>
+                <li>Output token count</li>
+                <li>End-to-end generation latency</li>
+                <li>Output token throughput</li>
+                <li>Peak GPU memory</li>
+                <li>Prefill latency</li>
+                <li>Context-length impact</li>
+              </ul>
+              <h2>Setup</h2>
+              <ul>
+                <li>Model: <code>Qwen/Qwen2.5-1.5B-Instruct</code></li>
+                <li>Engine: Hugging Face Transformers</li>
+                <li>Precision: FP16</li>
+                <li>GPU: NVIDIA T4</li>
+                <li>
+                  Generation: greedy decoding (<code>do_sample=False</code>)
+                </li>
+                <li>Maximum new tokens: 100</li>
+                <li>Warmup: 1 generation before measurement</li>
+              </ul>
+              <h2>Baseline Results</h2>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Metric</th>
+                      <th align="right">Result</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Input tokens</td>
+                      <td align="right">11</td>
+                    </tr>
+                    <tr>
+                      <td>Output tokens</td>
+                      <td align="right">100</td>
+                    </tr>
+                    <tr>
+                      <td>Prefill time</td>
+                      <td align="right">0.137 s</td>
+                    </tr>
+                    <tr>
+                      <td>Generation latency</td>
+                      <td align="right">5.469 s</td>
+                    </tr>
+                    <tr>
+                      <td>Output throughput</td>
+                      <td align="right">18.29 tok/s</td>
+                    </tr>
+                    <tr>
+                      <td>Peak GPU memory</td>
+                      <td align="right">2.891 GB</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <h2>Context Scaling</h2>
+              <p>Using the same model and 100 generated tokens:</p>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th align="right">Input tokens</th>
+                      <th align="right">Latency</th>
+                      <th align="right">Output tok/s</th>
+                      <th align="right">Peak GPU</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td align="right">397</td>
+                      <td align="right">1.575 s</td>
+                      <td align="right">17.15</td>
+                      <td align="right">2.929 GB</td>
+                    </tr>
+                    <tr>
+                      <td align="right">760</td>
+                      <td align="right">1.697 s</td>
+                      <td align="right">15.91</td>
+                      <td align="right">2.996 GB</td>
+                    </tr>
+                    <tr>
+                      <td align="right">1486</td>
+                      <td align="right">1.618 s</td>
+                      <td align="right">16.68</td>
+                      <td align="right">3.214 GB</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <h2>Observations</h2>
+              <ol>
+                <li>
+                  GPU memory increased as the input context became larger.
+                </li>
+                <li>
+                  Decode throughput remained in a similar range for these
+                  measurements.
+                </li>
+                <li>The short baseline reached 18.29 output tokens/sec.</li>
+                <li>
+                  The experiment confirms that context length affects GPU memory
+                  usage even when the number of generated tokens is fixed.
+                </li>
+                <li>
+                  These measurements are a baseline for later comparison against
+                  optimized inference engines such as vLLM.
+                </li>
+              </ol>
+              <h2>Reproduction</h2>
+              <p>
+                The experiment was initially executed in Google Colab on an
+                NVIDIA T4.
+              </p>
+              <p>The reusable implementation is:</p>
+              <pre><code class="language-bash">python experiments/01_baseline/baseline.py
+</code></pre>
+            </div>
+          </article>
+          <article id="engine-2">
+            <div class="phase">Engine · Step 02</div>
+            <h1>Benchmark framework</h1>
+            <div class="intro">
+              <h3>How can I repeat a run with another engine?</h3>
+              <p>
+                I separated the workload, runner, engine and metric
+                calculations. Each run can write CSV and JSON so comparisons can
+                use the same inputs and measurement code.
+              </p>
+            </div>
+            <div class="row">
+              <h3>Experiment notes</h3>
+              <a
+                href="https://github.com/chistym17/llm-inference-lab/tree/main/experiments/02_benchmark"
+                >GitHub source ↗</a
+              >
+            </div>
+            <div class="notes">
+              <h2>Objective</h2>
+              <p>
+                Convert the Phase 1 measurement process into a reusable
+                benchmark framework.
+              </p>
+              <p>The framework separates:</p>
+              <ul>
+                <li>Workloads</li>
+                <li>Inference engines</li>
+                <li>Benchmark execution</li>
+                <li>Metric calculations</li>
+                <li>Result storage</li>
+              </ul>
+              <p>
+                This allows the same benchmark to be used with different
+                inference engines.
+              </p>
+              <h2>Architecture</h2>
+              <pre><code class="language-text">Workload
+   ↓
+Benchmark Runner
+   ↓
+Inference Engine
+   ↓
+BenchmarkResult
+   ↓
+CSV / JSON
+</code></pre>
+            </div>
+          </article>
+          <article id="engine-3">
+            <div class="phase">Engine · Step 03</div>
+            <h1>vLLM integration</h1>
+            <div class="intro">
+              <h3>Where does the timer start?</h3>
+              <p>
+                I connected the benchmark to a vLLM server. A client call
+                includes work outside the GPU. The matched comparison CSV was
+                never archived, so I use the next experiment to measure scaling
+                within vLLM.
+              </p>
+            </div>
+            <div class="row">
+              <h3>Experiment notes</h3>
+              <a
+                href="https://github.com/chistym17/llm-inference-lab/tree/main/experiments/03_vllm"
+                >GitHub source ↗</a
+              >
+            </div>
+            <div class="notes">
+              <h2>Objective</h2>
+              <p>
+                Integrate vLLM as a production inference backend and compare it
+                against the raw Transformers baseline using the same benchmark
+                workload.
+              </p>
+              <p>The benchmark layer remains engine-independent.</p>
+              <h2>Architecture</h2>
+              <pre><code class="language-text">                    ┌── TransformersEngine
+                    │
+Workload → Runner ──┤
+                    │
+                    └── VLLMEngine → vLLM Server
+</code></pre>
+              <h2>vLLM Configuration</h2>
+              <p>The vLLM server should be started separately:</p>
+              <pre><code class="language-bash">vllm serve Qwen/Qwen2.5-1.5B-Instruct \
+  --dtype float16 \
+  --gpu-memory-utilization 0.8 \
+  --max-model-len 4096 \
+  --port 8000
+</code></pre>
+              <p>
+                The benchmark communicates with the server through its
+                OpenAI-compatible API.
+              </p>
+              <h2>Benchmark Configuration</h2>
+              <ul>
+                <li>Model: <code>Qwen/Qwen2.5-1.5B-Instruct</code></li>
+                <li>Precision: FP16</li>
+                <li>
+                  Workload: same short workload used by the benchmark framework
+                </li>
+                <li>Maximum output: 100 tokens</li>
+                <li>Temperature: 0</li>
+                <li>Warmup: 2 requests</li>
+                <li>Measured runs: 5</li>
+              </ul>
+              <h2>Metrics</h2>
+              <p>Common benchmark metrics:</p>
+              <ul>
+                <li>Input tokens</li>
+                <li>Output tokens</li>
+                <li>Mean latency</li>
+                <li>P50 latency</li>
+                <li>P95 latency</li>
+                <li>Output tokens/sec</li>
+              </ul>
+              <p>vLLM-specific metrics:</p>
+              <ul>
+                <li>KV-cache utilization</li>
+                <li>Running requests</li>
+                <li>Waiting requests</li>
+              </ul>
+              <h2>Measurement Boundary</h2>
+              <p>Transformers runs directly inside the benchmark process.</p>
+              <p>
+                vLLM runs as a separate inference server and is measured through
+                HTTP requests.
+              </p>
+              <p>
+                Therefore, the latency measurements include different system
+                boundaries:
+              </p>
+              <pre><code class="language-text">Transformers:
+
+benchmark → model → benchmark
+
+
+vLLM:
+
+benchmark → HTTP → vLLM → HTTP → benchmark
+</code></pre>
+              <p>
+                For this reason, latency should not be treated as a perfectly
+                apples-to-apples comparison.
+              </p>
+              <p>
+                Output throughput is the primary comparison metric in this
+                phase.
+              </p>
+              <h2>Status / Limitation</h2>
+              <p>
+                Phase 3 established the engine integration and measurement
+                boundary, but a finalized apples-to-apples
+                <code>results/phase-3/</code> CSV was not archived from the
+                Colab runs.
+              </p>
+              <p>Later phases provide stronger comparative evidence:</p>
+              <ul>
+                <li>Phase 4 — vLLM concurrency scaling</li>
+                <li>Phase 1 / 7 — Transformers single-request baselines</li>
+              </ul>
+              <h2>Running</h2>
+              <p>Start the vLLM server first, then run:</p>
+              <pre><code class="language-bash">PYTHONPATH=src python experiments/03_vllm/run.py
+</code></pre>
+              <p>Results are written to:</p>
+              <pre><code class="language-text">results/phase-3/vllm-baseline.csv
+results/phase-3/vllm-baseline.json
+</code></pre>
+            </div>
+          </article>
+          <article id="engine-4">
+            <div class="phase">Engine · Step 04</div>
+            <h1>Concurrency</h1>
+            <div class="intro">
+              <h3>Can overlapping requests raise throughput?</h3>
+              <p>
+                I doubled concurrency from 1 to 32 with 100 output tokens per
+                request. Aggregate throughput rose from 31.37 to 1,431.73 tok/s.
+                The median request finished fastest at concurrency 2.
+              </p>
+            </div>
+            <div class="row">
+              <h3>Experiment notes</h3>
+              <a
+                href="https://github.com/chistym17/llm-inference-lab/tree/main/experiments/04_concurrency"
+                >GitHub source ↗</a
+              >
+            </div>
+            <div class="notes">
+              <h2>Objective</h2>
+              <p>
+                Measure how vLLM behaves as multiple requests are served
+                concurrently.
+              </p>
+              <p>The experiment focuses on:</p>
+              <ul>
+                <li>aggregate output throughput</li>
+                <li>request throughput</li>
+                <li>per-request latency</li>
+                <li>latency distribution</li>
+                <li>vLLM runtime metrics</li>
+              </ul>
+              <p>
+                The goal is to quantify the throughput/latency tradeoff under
+                increasing concurrency.
+              </p>
+              <h2>Model and Configuration</h2>
+              <p>Model:</p>
+              <p><code>Qwen/Qwen2.5-1.5B-Instruct</code></p>
+              <p>vLLM configuration:</p>
+              <ul>
+                <li>dtype: FP16</li>
+                <li>GPU: NVIDIA T4</li>
+                <li>GPU memory utilization: 0.8</li>
+                <li>maximum model length: 4096 tokens</li>
+                <li>max new tokens: 100</li>
+                <li>temperature: 0</li>
+                <li>same workload for every request</li>
+              </ul>
+              <p>Concurrency levels:</p>
+              <pre><code class="language-text">1, 2, 4, 8, 16, 32
+</code></pre>
+              <h2>Benchmark Architecture</h2>
+              <pre><code class="language-text">                  ┌── Request 1 ──┐
+                  ├── Request 2 ──┤
+Workload ─────────┼── Request N ──┼──&gt; vLLM Server
+                  └───────────────┘
+                           │
+                           ▼
+                    Metrics + Results
+</code></pre>
+              <p>
+                The benchmark uses a Python thread pool to submit HTTP requests
+                concurrently to the vLLM server.
+              </p>
+              <h2>Metrics</h2>
+              <h3>Aggregate Output Throughput</h3>
+              <pre><code class="language-text">total generated tokens / total wall time
+</code></pre>
+              <p>
+                This is the primary throughput metric for this experiment
+                because it measures the inference server&#39;s total token
+                processing capacity under concurrency.
+              </p>
+              <h3>Request Throughput</h3>
+              <pre><code class="language-text">completed requests / total wall time
+</code></pre>
+              <h3>Latency</h3>
+              <p>For every request:</p>
+              <ul>
+                <li>mean latency</li>
+                <li>P50 latency</li>
+                <li>P95 latency</li>
+              </ul>
+              <h3>vLLM Metrics</h3>
+              <p>The benchmark also queries:</p>
+              <ul>
+                <li>KV-cache utilization</li>
+                <li>running requests</li>
+                <li>waiting requests</li>
+              </ul>
+              <p>
+                These are supplementary runtime observations rather than the
+                primary performance measurements.
+              </p>
+              <h2>Results</h2>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th align="right">Concurrency</th>
+                      <th align="right">Wall Time (s)</th>
+                      <th align="right">Requests/s</th>
+                      <th align="right">Aggregate tok/s</th>
+                      <th align="right">Mean Latency (s)</th>
+                      <th align="right">P50 (s)</th>
+                      <th align="right">P95 (s)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td align="right">1</td>
+                      <td align="right">3.188</td>
+                      <td align="right">0.31</td>
+                      <td align="right">31.37</td>
+                      <td align="right">3.187</td>
+                      <td align="right">3.187</td>
+                      <td align="right">3.187</td>
+                    </tr>
+                    <tr>
+                      <td align="right">2</td>
+                      <td align="right">1.517</td>
+                      <td align="right">1.32</td>
+                      <td align="right">131.82</td>
+                      <td align="right">1.508</td>
+                      <td align="right">1.508</td>
+                      <td align="right">1.512</td>
+                    </tr>
+                    <tr>
+                      <td align="right">4</td>
+                      <td align="right">1.526</td>
+                      <td align="right">2.62</td>
+                      <td align="right">262.08</td>
+                      <td align="right">1.519</td>
+                      <td align="right">1.523</td>
+                      <td align="right">1.523</td>
+                    </tr>
+                    <tr>
+                      <td align="right">8</td>
+                      <td align="right">1.592</td>
+                      <td align="right">5.03</td>
+                      <td align="right">502.62</td>
+                      <td align="right">1.583</td>
+                      <td align="right">1.584</td>
+                      <td align="right">1.586</td>
+                    </tr>
+                    <tr>
+                      <td align="right">16</td>
+                      <td align="right">1.778</td>
+                      <td align="right">9.00</td>
+                      <td align="right">899.90</td>
+                      <td align="right">1.733</td>
+                      <td align="right">1.733</td>
+                      <td align="right">1.745</td>
+                    </tr>
+                    <tr>
+                      <td align="right">32</td>
+                      <td align="right">2.235</td>
+                      <td align="right">14.32</td>
+                      <td align="right">1431.73</td>
+                      <td align="right">2.192</td>
+                      <td align="right">2.191</td>
+                      <td align="right">2.202</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                All requested requests completed successfully at every
+                concurrency level.
+              </p>
+              <h2>Observations</h2>
+              <h3>
+                1. Concurrency dramatically increases aggregate throughput
+              </h3>
+              <p>Single-request throughput was:</p>
+              <pre><code class="language-text">31.37 tok/s
+</code></pre>
+              <p>At concurrency 32:</p>
+              <pre><code class="language-text">1431.73 tok/s
+</code></pre>
+              <p>
+                This represents approximately a
+                <strong>45.6× increase in aggregate throughput</strong>.
+              </p>
+              <p>
+                The GPU can therefore process substantially more total work when
+                multiple requests are available concurrently.
+              </p>
+              <h3>2. Throughput continues increasing with concurrency</h3>
+              <p>Throughput increased at every tested level:</p>
+              <pre><code class="language-text">31 → 132 → 262 → 503 → 900 → 1432 tok/s
+</code></pre>
+              <p>
+                No clear throughput saturation point was observed by concurrency
+                32.
+              </p>
+              <p>
+                Therefore, this experiment should not claim that C=32 is the
+                maximum useful concurrency. A higher concurrency level or a more
+                demanding workload would be required to identify the actual
+                saturation point.
+              </p>
+              <h3>3. Latency has a different scaling behavior</h3>
+              <p>Latency was relatively stable from C=2 through C=8:</p>
+              <pre><code class="language-text">C=2   ~1.51s
+C=4   ~1.52s
+C=8   ~1.58s
+</code></pre>
+              <p>It then increased as concurrency grew:</p>
+              <pre><code class="language-text">C=16  ~1.73s
+C=32  ~2.19s
+</code></pre>
+              <p>
+                This demonstrates the fundamental inference-server tradeoff:
+              </p>
+              <blockquote>
+                <p>
+                  Higher concurrency can improve total system throughput while
+                  increasing individual request latency.
+                </p>
+              </blockquote>
+              <h3>4. The GPU benefits from concurrent work</h3>
+              <p>
+                At concurrency 1, the server has very little work available at
+                each step.
+              </p>
+              <p>
+                With many active requests, vLLM can combine work across requests
+                during decoding through its continuous batching system. This
+                allows the GPU to perform more useful computation per unit of
+                wall-clock time.
+              </p>
+              <p>
+                This is why aggregate throughput increases much faster than
+                single-request throughput.
+              </p>
+              <h3>5. KV-cache metric interpretation</h3>
+              <p>The benchmark reported:</p>
+              <pre><code class="language-text">KV cache after: 0.0%
+</code></pre>
+              <p>
+                This does <strong>not</strong> mean that KV cache was unused.
+              </p>
+              <p>
+                The metric is sampled after all requests have completed. Once
+                requests finish, their KV-cache blocks are released, so
+                utilization returns to zero.
+              </p>
+              <p>
+                Therefore, these boundary measurements cannot be used as peak
+                KV-cache utilization measurements.
+              </p>
+              <p>
+                The repository records the metric for observability, while
+                dedicated KV-cache experiments are responsible for measuring
+                cache utilization during active inference.
+              </p>
+              <h2>Reproducibility</h2>
+              <p>Start the vLLM server:</p>
+              <pre><code class="language-bash">vllm serve Qwen/Qwen2.5-1.5B-Instruct \
+  --dtype float16 \
+  --gpu-memory-utilization 0.8 \
+  --max-model-len 4096 \
+  --port 8000
+</code></pre>
+              <p>Run the benchmark:</p>
+              <pre><code class="language-bash">PYTHONPATH=src python experiments/04_concurrency/run.py
+</code></pre>
+              <p>Results are saved to:</p>
+              <pre><code class="language-text">results/phase-4/concurrency.csv
+results/phase-4/concurrency.json
+</code></pre>
+              <h2>Engineering Takeaway</h2>
+              <p>
+                A single-request benchmark is not sufficient for evaluating an
+                inference server.
+              </p>
+              <p>
+                Inference engines are designed to serve multiple requests
+                concurrently. Increasing concurrency allows the system to batch
+                work and utilize the GPU more effectively, producing much higher
+                aggregate throughput.
+              </p>
+              <p>
+                However, this comes with a latency cost as concurrency
+                increases.
+              </p>
+              <p>
+                This experiment establishes the baseline for later investigation
+                of
+                <strong
+                  >scheduling, resource constraints, GPU utilization, and
+                  inference-system saturation</strong
+                >.
+              </p>
+            </div>
+          </article>
+          <article id="engine-5">
+            <div class="phase">Engine · Step 05</div>
+            <h1>Context and KV cache</h1>
+            <div class="intro">
+              <h3>What changes as prompts get longer?</h3>
+              <p>
+                The key-value cache keeps attention state for earlier tokens. At
+                32 concurrent requests, moving from roughly 500 to 2,000 prompt
+                tokens increased average latency from 3.787 to 6.914 seconds.
+              </p>
+            </div>
+            <div class="row">
+              <h3>Experiment notes</h3>
+              <a
+                href="https://github.com/chistym17/llm-inference-lab/tree/main/experiments/05_context_kv"
+                >GitHub source ↗</a
+              >
+            </div>
+            <div class="notes">
+              <h2>Objective</h2>
+              <p>
+                Measure how prompt length and concurrency affect KV-cache
+                consumption and inference latency.
+              </p>
+              <p>
+                This phase connects the theoretical KV-cache memory calculation
+                with the behavior observed in vLLM.
+              </p>
+              <h2>Model</h2>
+              <p><code>Qwen/Qwen2.5-1.5B-Instruct</code></p>
+              <p>Configuration:</p>
+              <ul>
+                <li>NVIDIA T4</li>
+                <li>FP16</li>
+                <li>maximum model length: 4096</li>
+                <li>vLLM GPU memory utilization: 0.8</li>
+                <li>output length: 100 tokens</li>
+              </ul>
+              <h2>Theoretical KV Cache</h2>
+              <p>The model uses:</p>
+              <ul>
+                <li>28 transformer layers</li>
+                <li>2 KV heads</li>
+                <li>128 head dimension</li>
+                <li>K and V tensors</li>
+                <li>FP16 = 2 bytes/value</li>
+              </ul>
+              <p>Therefore:</p>
+              <pre><code class="language-text">28 × 2 × 2 × 128 × 2
+= 28,672 bytes/token
+≈ 28 KB/token
+</code></pre>
+              <p>Approximate KV-cache requirement per sequence:</p>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th align="right">Sequence Length</th>
+                      <th align="right">KV Cache</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td align="right">1,024</td>
+                      <td align="right">~28.0 MB</td>
+                    </tr>
+                    <tr>
+                      <td align="right">2,048</td>
+                      <td align="right">~56.0 MB</td>
+                    </tr>
+                    <tr>
+                      <td align="right">4,096</td>
+                      <td align="right">~112.0 MB</td>
+                    </tr>
+                    <tr>
+                      <td align="right">8,192</td>
+                      <td align="right">~224.0 MB</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                This is the theoretical KV state only; actual GPU memory usage
+                also includes model weights, activations, runtime buffers, CUDA
+                workspace, and other overhead.
+              </p>
+              <h2>Experimental Results</h2>
+              <h3>Concurrency 8</h3>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th align="right">Prompt Length</th>
+                      <th align="right">Peak KV Utilization</th>
+                      <th align="right">Average Latency</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td align="right">~500</td>
+                      <td align="right">0.516%</td>
+                      <td align="right">2.211s</td>
+                    </tr>
+                    <tr>
+                      <td align="right">~1,000</td>
+                      <td align="right">0.645%</td>
+                      <td align="right">2.508s</td>
+                    </tr>
+                    <tr>
+                      <td align="right">~2,000</td>
+                      <td align="right">0.979%</td>
+                      <td align="right">3.431s</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                Longer prompts increased both KV-cache utilization and latency.
+              </p>
+              <h3>Concurrency 32</h3>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th align="right">Prompt Length</th>
+                      <th align="right">Peak KV Utilization</th>
+                      <th align="right">Average Latency</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td align="right">~500</td>
+                      <td align="right">1.506%</td>
+                      <td align="right">3.787s</td>
+                    </tr>
+                    <tr>
+                      <td align="right">~1,000</td>
+                      <td align="right">1.549%</td>
+                      <td align="right">4.897s</td>
+                    </tr>
+                    <tr>
+                      <td align="right">~2,000</td>
+                      <td align="right">1.883%</td>
+                      <td align="right">6.914s</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                At higher concurrency, the total KV-cache requirement increases
+                because multiple sequences maintain their own KV state
+                simultaneously.
+              </p>
+              <h2>Observations</h2>
+              <h3>1. Context length increases KV-cache consumption</h3>
+              <p>
+                Longer sequences require more K/V states to be retained for
+                attention during decoding.
+              </p>
+              <p>
+                The experiments showed increasing vLLM KV-cache utilization as
+                prompt length increased.
+              </p>
+              <h3>2. Concurrency multiplies memory requirements</h3>
+              <p>Each active request requires its own KV state.</p>
+              <p>
+                Therefore, the practical KV-cache requirement depends on both:
+              </p>
+              <pre><code class="language-text">sequence length × number of active sequences
+</code></pre>
+              <p>
+                This is one of the fundamental constraints on inference-server
+                concurrency.
+              </p>
+              <h3>3. Longer context increases latency</h3>
+              <p>
+                At concurrency 8, increasing the prompt from ~500 to ~2,000
+                tokens increased average latency from approximately:
+              </p>
+              <pre><code class="language-text">2.21s → 3.43s
+</code></pre>
+              <p>At concurrency 32:</p>
+              <pre><code class="language-text">3.79s → 6.91s
+</code></pre>
+              <p>
+                The exact relationship is workload- and engine-dependent, but
+                longer contexts increase the amount of work required during
+                prefill and increase the KV state maintained during decoding.
+              </p>
+              <h3>4. KV-cache utilization is not raw GPU memory usage</h3>
+              <p>
+                The vLLM KV-cache percentage represents utilization of the
+                memory pool allocated for KV cache.
+              </p>
+              <p>It should not be interpreted as:</p>
+              <pre><code class="language-text">percentage of total GPU VRAM used
+</code></pre>
+              <p>
+                Model weights, activations, CUDA runtime allocations,
+                workspaces, and other memory are separate.
+              </p>
+              <h3>5. Theoretical capacity is not guaranteed user capacity</h3>
+              <p>
+                Theoretical KV-cache calculations provide a useful upper-bound
+                estimate, but actual serving capacity depends on:
+              </p>
+              <ul>
+                <li>available KV-cache memory</li>
+                <li>maximum sequence length</li>
+                <li>request concurrency</li>
+                <li>block allocation</li>
+                <li>scheduler behavior</li>
+                <li>model/runtime overhead</li>
+                <li>workload characteristics</li>
+              </ul>
+              <h2>Engineering Takeaway</h2>
+              <p>
+                KV cache is one of the key resources governing LLM serving
+                capacity.
+              </p>
+              <p>
+                For a decoder-only model, every active sequence accumulates K/V
+                state as tokens are processed. Longer contexts therefore consume
+                more memory, while higher concurrency multiplies the amount of
+                state that must be retained.
+              </p>
+              <p>This creates a direct relationship between:</p>
+              <pre><code class="language-text">Context Length
+      ↓
+KV Cache per Request
+      ↓
+Total KV Cache Consumption
+      ↓
+Maximum Practical Concurrency
+</code></pre>
+              <p>
+                This phase provides the memory/resource foundation for the next
+                phase: <strong>scheduling under resource constraints</strong>.
+              </p>
+            </div>
+          </article>
+          <article id="engine-6">
+            <div class="phase">Engine · Step 06</div>
+            <h1>Scheduler pressure</h1>
+            <div class="intro">
+              <h3>Can the engine finish more work than fits at once?</h3>
+              <p>
+                I submitted 128 requests totaling 384,000 prompt tokens against
+                a 269,968-token cache. All 128 finished in 32.341 seconds. The
+                scheduler can admit more work as earlier requests release their
+                state.
+              </p>
+            </div>
+            <div class="row">
+              <h3>Experiment notes</h3>
+              <a
+                href="https://github.com/chistym17/llm-inference-lab/tree/main/experiments/06_scheduler_resource_pressure"
+                >GitHub source ↗</a
+              >
+            </div>
+            <div class="notes">
+              <h2>Objective</h2>
+              <p>
+                Observe how vLLM handles a large number of concurrent requests
+                under substantial context/KV-cache demand.
+              </p>
+              <p>
+                The goal was not to implement a scheduler, but to study the
+                behavior of a production inference scheduler under resource
+                pressure.
+              </p>
+              <h2>Workload</h2>
+              <ul>
+                <li>Model: Qwen/Qwen2.5-1.5B-Instruct</li>
+                <li>Concurrency: 128</li>
+                <li>Prompt length: ~3,000 tokens/request</li>
+                <li>Maximum generation: 100 tokens/request</li>
+                <li>Sampling interval: 50 ms</li>
+                <li>vLLM GPU memory utilization: 0.8</li>
+                <li>KV cache capacity: 269,968 tokens</li>
+                <li>KV block size: 16 tokens</li>
+                <li>
+                  Theoretical max concurrency at 4096 tokens: 65.91 requests
+                </li>
+              </ul>
+              <h2>Results</h2>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Metric</th>
+                      <th align="right">Result</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Requests</td>
+                      <td align="right">128</td>
+                    </tr>
+                    <tr>
+                      <td>Successful</td>
+                      <td align="right">128</td>
+                    </tr>
+                    <tr>
+                      <td>Failed</td>
+                      <td align="right">0</td>
+                    </tr>
+                    <tr>
+                      <td>Prompt tokens</td>
+                      <td align="right">384,000</td>
+                    </tr>
+                    <tr>
+                      <td>Output tokens</td>
+                      <td align="right">12,800</td>
+                    </tr>
+                    <tr>
+                      <td>Wall time</td>
+                      <td align="right">32.341 s</td>
+                    </tr>
+                    <tr>
+                      <td>Request throughput</td>
+                      <td align="right">3.96 req/s</td>
+                    </tr>
+                    <tr>
+                      <td>Output throughput</td>
+                      <td align="right">395.79 tok/s</td>
+                    </tr>
+                    <tr>
+                      <td>Mean latency</td>
+                      <td align="right">30.901 s</td>
+                    </tr>
+                    <tr>
+                      <td>P50 latency</td>
+                      <td align="right">31.136 s</td>
+                    </tr>
+                    <tr>
+                      <td>P95 latency</td>
+                      <td align="right">31.688 s</td>
+                    </tr>
+                    <tr>
+                      <td>P99 latency</td>
+                      <td align="right">31.710 s</td>
+                    </tr>
+                    <tr>
+                      <td>Preemptions</td>
+                      <td align="right">0</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <h2>vLLM Request Lifecycle Metrics</h2>
+              <p>
+                The vLLM Prometheus metrics provide more useful lifecycle
+                information than instantaneous gauges alone.
+              </p>
+              <p>Across the completed requests:</p>
+              <ul>
+                <li>Queue time remained extremely small.</li>
+                <li>Aggregate inference time was approximately 3595 s.</li>
+                <li>Aggregate prefill time was approximately 79 s.</li>
+                <li>Aggregate decode time was approximately 3516 s.</li>
+                <li>No request preemptions occurred.</li>
+              </ul>
+              <p>
+                The decode phase therefore dominated the total inference time
+                for this workload.
+              </p>
+              <h2>Scheduler Observations</h2>
+              <p>
+                The workload submitted 128 requests simultaneously with
+                approximately 3,100 tokens of total requested sequence length
+                per request.
+              </p>
+              <p>
+                vLLM completed all requests successfully rather than requiring
+                all 128 sequences to remain resident in the KV cache
+                simultaneously.
+              </p>
+              <p>This demonstrates an important distinction:</p>
+              <p>
+                The theoretical KV-cache concurrency figure describes how many
+                requests could simultaneously occupy the cache at a specified
+                maximum sequence length. It does not represent the maximum
+                number of requests that can be submitted to the server.
+              </p>
+              <p>
+                Requests can be admitted and processed dynamically as resources
+                become available.
+              </p>
+              <h2>Metric Sampling Limitation</h2>
+              <p>The benchmark sampled:</p>
+              <ul>
+                <li><code>vllm:num_requests_running</code></li>
+                <li><code>vllm:num_requests_waiting</code></li>
+                <li><code>vllm:num_requests_waiting_by_reason</code></li>
+                <li><code>vllm:kv_cache_usage_perc</code></li>
+              </ul>
+              <p>at 50 ms intervals.</p>
+              <p>
+                The sampled instantaneous gauges did not capture meaningful
+                non-zero values during this run. This should not be interpreted
+                as evidence that the scheduler performed no batching or resource
+                management.
+              </p>
+              <p>
+                The completed-request histograms provide stronger evidence about
+                the actual request lifecycle. In particular, queue, prefill,
+                inference, decode, and preemption metrics were populated after
+                the workload.
+              </p>
+              <p>
+                This is an important observability lesson: instantaneous gauges
+                and request-level aggregate histograms answer different
+                questions.
+              </p>
+              <h2>Key Takeaways</h2>
+              <ol>
+                <li>
+                  <p>
+                    vLLM dynamically manages concurrent requests rather than
+                    requiring every submitted request to remain resident
+                    simultaneously.
+                  </p>
+                </li>
+                <li>
+                  <p>
+                    KV-cache capacity limits simultaneous active state, not
+                    total workload size.
+                  </p>
+                </li>
+                <li>
+                  <p>
+                    High concurrency can substantially increase end-to-end
+                    latency even when the server successfully completes every
+                    request.
+                  </p>
+                </li>
+                <li>
+                  <p>
+                    Decode dominated this workload, accounting for the vast
+                    majority of aggregate inference time.
+                  </p>
+                </li>
+                <li><p>No preemption occurred under this configuration.</p></li>
+                <li>
+                  <p>
+                    Production scheduler behavior is best studied using both
+                    instantaneous scheduler gauges and completed-request
+                    lifecycle metrics.
+                  </p>
+                </li>
+              </ol>
+              <h2>Status</h2>
+              <p>Phase 6 complete.</p>
+              <p>
+                The experiment focused on observing vLLM&#39;s production
+                scheduler and resource management rather than implementing a toy
+                scheduler.
+              </p>
+            </div>
+          </article>
+          <article id="engine-7">
+            <div class="phase">Engine · Step 07</div>
+            <h1>GPU and batching</h1>
+            <div class="intro">
+              <h3>How much work can one batch do?</h3>
+              <p>
+                I sampled GPU activity and varied the explicit Transformers
+                batch size. Batch 8 delivered 206.318 aggregate tok/s versus
+                12.269 at batch 1. Per-sequence speed peaked at batch 4 in this
+                sweep.
+              </p>
+            </div>
+            <div class="row">
+              <h3>Experiment notes</h3>
+              <a
+                href="https://github.com/chistym17/llm-inference-lab/tree/main/experiments/07_gpu_performance"
+                >GitHub source ↗</a
+              >
+            </div>
+            <div class="notes">
+              <h2>Objective</h2>
+              <p>
+                Measure GPU activity during LLM inference, quantify warm-up and
+                steady-state behavior, and examine explicit batch-size scaling
+                using Transformers.
+              </p>
+              <h2>Environment</h2>
+              <ul>
+                <li>GPU: NVIDIA Tesla T4</li>
+                <li>VRAM: 15,360 MiB</li>
+                <li>Compute capability: 7.5</li>
+                <li>PyTorch: 2.11.0+cu130</li>
+                <li>CUDA reported by <code>nvidia-smi</code>: 13.0</li>
+                <li>Model: <code>Qwen/Qwen2.5-1.5B-Instruct</code></li>
+                <li>Precision: FP16</li>
+              </ul>
+              <h2>Experiments and Results</h2>
+              <h3>1. Idle GPU baseline</h3>
+              <p>Ten samples were collected at one-second intervals.</p>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Metric</th>
+                      <th>Mean</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>GPU utilization</td>
+                      <td>0%</td>
+                    </tr>
+                    <tr>
+                      <td>Memory utilization</td>
+                      <td>0%</td>
+                    </tr>
+                    <tr>
+                      <td>GPU memory used</td>
+                      <td>3 MiB</td>
+                    </tr>
+                    <tr>
+                      <td>GPU memory total</td>
+                      <td>15,360 MiB</td>
+                    </tr>
+                    <tr>
+                      <td>Board power</td>
+                      <td>13.161 W</td>
+                    </tr>
+                    <tr>
+                      <td>Temperature</td>
+                      <td>37.6°C</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <h3>2. Model loading and initial inference</h3>
+              <ul>
+                <li>Model loading time: 45.16 seconds</li>
+                <li>GPU memory allocated: 2.88 GiB</li>
+                <li>Peak GPU memory: 2.89 GiB</li>
+                <li>Input prompt: 23 tokens</li>
+                <li>Output: 100 tokens per request</li>
+                <li>Five-run mean latency: 3.631 seconds</li>
+                <li>Mean output throughput: 27.60 tokens/s</li>
+              </ul>
+              <h3>3. GPU activity during sustained inference</h3>
+              <p>
+                Eight sequential requests generated 200 tokens each. GPU metrics
+                were sampled approximately every 0.5 seconds, producing 153
+                samples.
+              </p>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Metric</th>
+                      <th>Mean</th>
+                      <th>Median</th>
+                      <th>Min</th>
+                      <th>Max</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>GPU utilization</td>
+                      <td>38.34%</td>
+                      <td>41%</td>
+                      <td>0%</td>
+                      <td>56%</td>
+                    </tr>
+                    <tr>
+                      <td>Memory utilization</td>
+                      <td>31.93%</td>
+                      <td>31%</td>
+                      <td>0%</td>
+                      <td>49%</td>
+                    </tr>
+                    <tr>
+                      <td>GPU memory used</td>
+                      <td>3,143 MiB</td>
+                      <td>3,143 MiB</td>
+                      <td>3,143 MiB</td>
+                      <td>3,143 MiB</td>
+                    </tr>
+                    <tr>
+                      <td>Board power</td>
+                      <td>48.03 W</td>
+                      <td>40.02 W</td>
+                      <td>28.55 W</td>
+                      <td>72.83 W</td>
+                    </tr>
+                    <tr>
+                      <td>Temperature</td>
+                      <td>62.71°C</td>
+                      <td>59°C</td>
+                      <td>54°C</td>
+                      <td>75°C</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                The first three requests were considerably slower than the final
+                five. The results suggest warm-up or runtime-state effects, but
+                the cause was not isolated.
+              </p>
+              <p>
+                The original 153 individual samples were not retained in the
+                pasted notebook output. Their aggregate statistics are preserved
+                in <code>gpu_activity_summary.json</code>. Future runs of
+                <code>run.py</code> save the raw samples to
+                <code>gpu_samples.csv</code>.
+              </p>
+              <h3>4. Steady-state inference</h3>
+              <p>
+                After three additional warm-up requests, ten requests generated
+                200 tokens each.
+              </p>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Metric</th>
+                      <th>Result</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Mean latency</td>
+                      <td>7.315 s</td>
+                    </tr>
+                    <tr>
+                      <td>Median latency</td>
+                      <td>7.466 s</td>
+                    </tr>
+                    <tr>
+                      <td>Latency standard deviation</td>
+                      <td>0.316 s</td>
+                    </tr>
+                    <tr>
+                      <td>Mean output throughput</td>
+                      <td>27.388 tokens/s</td>
+                    </tr>
+                    <tr>
+                      <td>Throughput standard deviation</td>
+                      <td>1.201 tokens/s</td>
+                    </tr>
+                    <tr>
+                      <td>Throughput coefficient of variation</td>
+                      <td>Approximately 4.4%</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                These measurements illustrate why warm-up should be excluded
+                from steady-state benchmarks and why repeated runs are more
+                informative than a single measurement.
+              </p>
+              <h3>5. Explicit Transformers batch-size scaling</h3>
+              <p>
+                Each batch contains copies of the same prompt, and each sequence
+                generates 50 tokens. Values are averages from three timed runs
+                after a warm-up run.
+              </p>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Batch size</th>
+                      <th>Mean batch latency</th>
+                      <th>Aggregate output throughput</th>
+                      <th>
+                        Approx. tokens per sequence divided by batch latency
+                      </th>
+                      <th>Peak allocated memory</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>1</td>
+                      <td>4.075 s</td>
+                      <td>12.269 tok/s</td>
+                      <td>12.269 tok/s</td>
+                      <td>2.896 GiB</td>
+                    </tr>
+                    <tr>
+                      <td>2</td>
+                      <td>3.066 s</td>
+                      <td>32.617 tok/s</td>
+                      <td>16.308 tok/s</td>
+                      <td>2.896 GiB</td>
+                    </tr>
+                    <tr>
+                      <td>4</td>
+                      <td>1.904 s</td>
+                      <td>105.060 tok/s</td>
+                      <td>26.265 tok/s</td>
+                      <td>2.901 GiB</td>
+                    </tr>
+                    <tr>
+                      <td>8</td>
+                      <td>1.939 s</td>
+                      <td>206.318 tok/s</td>
+                      <td>25.790 tok/s</td>
+                      <td>2.918 GiB</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                Aggregate throughput increased approximately 16.8 times between
+                batch sizes 1 and 8. Batch completion time was similar at batch
+                sizes 4 and 8, allowing the larger batch to nearly double
+                aggregate throughput.
+              </p>
+              <p>
+                The approximate per-sequence column is calculated from output
+                tokens divided by batch completion time; it is not an
+                independently measured per-request generation rate.
+              </p>
+              <h2>Interpretation</h2>
+              <ol>
+                <li>
+                  GPU memory allocation and GPU utilization measure different
+                  things.
+                </li>
+                <li>
+                  GPU utilization, power, and temperature rose above idle during
+                  inference.
+                </li>
+                <li>
+                  Initial requests were slower, making warm-up control
+                  important.
+                </li>
+                <li>
+                  Explicit batching substantially improved aggregate throughput
+                  in this Transformers experiment.
+                </li>
+                <li>
+                  Batch size is distinct from vLLM request concurrency. vLLM
+                  dynamically schedules requests, while this experiment
+                  explicitly sets the Transformers batch size.
+                </li>
+                <li>
+                  Results are consistent with improved parallelism and weight
+                  reuse at larger batches, but they do not prove a specific
+                  compute or memory-bandwidth bottleneck.
+                </li>
+                <li>
+                  <code>nvidia-smi</code> memory utilization is not a direct
+                  measurement of achieved GPU memory bandwidth. Detailed
+                  bottleneck diagnosis requires more specialized profiling.
+                </li>
+              </ol>
+              <h2>Reproducibility</h2>
+              <p>In a CUDA-enabled environment:</p>
+              <ol>
+                <li>Select a GPU runtime.</li>
+                <li>
+                  Install dependencies:
+                  <code>pip install torch transformers accelerate pandas</code>
+                </li>
+                <li>Run <code>experiments/07_gpu_performance/run.py</code>.</li>
+                <li>
+                  Inspect the generated files under
+                  <code>results/phase-7/</code>.
+                </li>
+              </ol>
+              <p>
+                The script requires an NVIDIA GPU and access to
+                <code>nvidia-smi</code>.
+              </p>
+              <h2>Status</h2>
+              <p>
+                Phase 7 complete: GPU activity measurement, steady-state
+                benchmarking, and explicit batch-size scaling.
+              </p>
+            </div>
+          </article>
+          <article id="engine-8">
+            <div class="phase">Engine · Step 08</div>
+            <h1>Attention and prefill</h1>
+            <div class="intro">
+              <h3>What does the first token cost?</h3>
+              <p>
+                I measured the prompt processing pass in FP16 using PyTorch
+                SDPA. Mean prefill grew from 58.69 to 371.51 ms between 32 and
+                1,024 tokens. Extra peak memory reached 741.9 MB.
+              </p>
+            </div>
+            <div class="row">
+              <h3>Experiment notes</h3>
+              <a
+                href="https://github.com/chistym17/llm-inference-lab/tree/main/experiments/08_attention_optimization"
+                >GitHub source ↗</a
+              >
+            </div>
+            <div class="notes">
+              <h2>Objective</h2>
+              <p>
+                Investigate how prompt length affects prefill latency and GPU
+                memory usage when running Qwen2.5-1.5B-Instruct using FP16 and
+                PyTorch SDPA.
+              </p>
+              <h2>Environment</h2>
+              <ul>
+                <li>
+                  GPU: NVIDIA Tesla T4 (15 GB class, compute capability 7.5)
+                </li>
+                <li>PyTorch: 2.11.0+cu130</li>
+                <li>Transformers: 5.18.0</li>
+                <li>Model: Qwen/Qwen2.5-1.5B-Instruct</li>
+                <li>Model dtype: FP16</li>
+                <li>Attention implementation: SDPA</li>
+              </ul>
+              <h2>Prompt-length experiment</h2>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Prompt tokens</th>
+                      <th>Mean prefill latency (ms)</th>
+                      <th>Extra peak GPU memory (MB)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>32</td>
+                      <td>58.69</td>
+                      <td>23.2</td>
+                    </tr>
+                    <tr>
+                      <td>64</td>
+                      <td>62.65</td>
+                      <td>47.0</td>
+                    </tr>
+                    <tr>
+                      <td>128</td>
+                      <td>61.86</td>
+                      <td>93.6</td>
+                    </tr>
+                    <tr>
+                      <td>256</td>
+                      <td>70.67</td>
+                      <td>187.3</td>
+                    </tr>
+                    <tr>
+                      <td>512</td>
+                      <td>154.11</td>
+                      <td>370.9</td>
+                    </tr>
+                    <tr>
+                      <td>1024</td>
+                      <td>371.51</td>
+                      <td>741.9</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                Each measurement used one warmup pass followed by three timed
+                forward passes. All tested outputs contained finite logits.
+              </p>
+              <h2>Backend investigation</h2>
+              <ul>
+                <li>
+                  The tested Flash SDPA kernel was unsupported on the T4
+                  (compute capability 7.5) in this environment; the installed
+                  PyTorch Flash SDPA path required a newer architecture. This
+                  does not claim every FlashAttention implementation is
+                  unavailable on all T4 setups.
+                </li>
+                <li>
+                  Memory-efficient and math SDPA calls both returned finite
+                  outputs in the isolated test.
+                </li>
+                <li>
+                  The isolated timing comparison favored the memory-efficient
+                  request, but backend dispatch was not conclusively verified.
+                  These timings are not treated as a confirmed kernel
+                  performance comparison.
+                </li>
+                <li>
+                  FP16 eager attention produced NaNs in the initial model
+                  comparison. Eager FP16 was therefore not used as a correctness
+                  reference.
+                </li>
+              </ul>
+              <h2>Findings</h2>
+              <p>
+                Longer prompts increased both prefill latency and peak GPU
+                memory. Latency rose particularly sharply between 256 and 1,024
+                tokens.
+              </p>
+              <p>
+                These measurements represent the complete model forward pass,
+                not attention alone. Peak memory includes other allocations,
+                including model activations and the vocabulary-sized logits
+                tensor. The results therefore do not establish the isolated
+                memory complexity or speedup of an attention algorithm.
+              </p>
+              <h2>Limitations</h2>
+              <p>
+                Only three timed passes were collected per prompt length.
+                Results may be affected by GPU state, runtime variability, and
+                allocation behavior. This experiment did not isolate
+                attention-only memory or establish a statistically robust
+                performance comparison between kernels.
+              </p>
+              <h2>Conclusion</h2>
+              <p>
+                The experiment provides a baseline for prompt-length-dependent
+                inference cost on a Tesla T4. Further optimization claims
+                require controlled repetitions and more targeted measurements.
+              </p>
+            </div>
+          </article>
+          <article id="engine-9">
+            <div class="phase">Engine · Step 09</div>
+            <h1>Quantization</h1>
+            <div class="intro">
+              <h3>Does a smaller model run faster?</h3>
+              <p>
+                I loaded the same model in FP16 and 4-bit NF4. NF4 freed 1.83
+                GiB of model memory, but mean generation time increased from
+                2.291 to 5.136 seconds on this T4.
+              </p>
+            </div>
+            <div class="row">
+              <h3>Experiment notes</h3>
+              <a
+                href="https://github.com/chistym17/llm-inference-lab/tree/main/experiments/09_quantization"
+                >GitHub source ↗</a
+              >
+            </div>
+            <div class="notes">
+              <h2>Objective</h2>
+              <p>
+                Compare FP16 inference with 4-bit NF4 quantization for
+                Qwen2.5-1.5B-Instruct on an NVIDIA Tesla T4.
+              </p>
+              <h2>Environment</h2>
+              <ul>
+                <li>Model: <code>Qwen/Qwen2.5-1.5B-Instruct</code></li>
+                <li>GPU: NVIDIA Tesla T4</li>
+                <li>FP16 baseline: PyTorch SDPA</li>
+                <li>
+                  Quantized configuration: bitsandbytes NF4, double quantization
+                  enabled, FP16 compute
+                </li>
+                <li>Decoding: greedy, maximum 64 new tokens</li>
+                <li>Generation timing: three measured runs after warmup</li>
+              </ul>
+              <h2>Results</h2>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Metric</th>
+                      <th>FP16</th>
+                      <th>4-bit NF4</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Model footprint</td>
+                      <td>2.875 GiB</td>
+                      <td>1.045 GiB</td>
+                    </tr>
+                    <tr>
+                      <td>Peak allocated GPU memory</td>
+                      <td>2.890 GiB</td>
+                      <td>1.089 GiB</td>
+                    </tr>
+                    <tr>
+                      <td>Mean generation latency</td>
+                      <td>2.291 s</td>
+                      <td>5.136 s</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <h3>Memory reduction</h3>
+              <ul>
+                <li>Model footprint decreased by 63.7%.</li>
+                <li>
+                  Peak allocated GPU memory decreased by approximately 62.3%.
+                </li>
+                <li>
+                  The quantized model used approximately 1.83 GiB less memory
+                  for its model footprint.
+                </li>
+              </ul>
+              <h3>Generation performance</h3>
+              <p>
+                The 4-bit configuration took approximately 2.24 times as long as
+                FP16 in this experiment. Quantization reduced memory consumption
+                but did not improve generation speed on this setup.
+              </p>
+              <h3>Output quality</h3>
+              <p>
+                Both configurations generated coherent introductory explanations
+                with similar structure. This was a qualitative smoke test, not a
+                comprehensive quality evaluation.
+              </p>
+              <h2>Limitations</h2>
+              <p>
+                Only three timed runs were measured per configuration. Latency
+                includes prompt processing and token generation, rather than
+                measuring decode throughput independently. Results may vary with
+                GPU state, software versions, prompt length, and quantization
+                kernels.
+              </p>
+              <h2>Conclusion</h2>
+              <p>
+                4-bit NF4 is useful when reducing model memory is the priority,
+                but it was slower than FP16 in this test. For this model and
+                GPU, FP16 is preferable when latency matters more than memory
+                footprint; 4-bit NF4 is a viable alternative when the reduced
+                memory requirement is more important.
+              </p>
+              <p>
+                These conclusions apply to the tested configuration and should
+                not be generalized to every GPU or model.
+              </p>
+            </div>
+          </article>
+          <article id="engine-10">
+            <div class="phase">Engine · Step 10</div>
+            <h1>Engine review</h1>
+            <div class="intro">
+              <h3>Which findings carry over to serving?</h3>
+              <p>
+                I reviewed the nine engine steps and separated total throughput
+                from individual latency. The next question was how much of that
+                performance a client would see through an API.
+              </p>
+            </div>
+            <div class="row">
+              <h3>Experiment notes</h3>
+              <a
+                href="https://github.com/chistym17/llm-inference-lab/tree/main/experiments/10_v1_report"
+                >GitHub source ↗</a
+              >
+            </div>
+            <div class="notes">
+              <h2>Objective</h2>
+              <p>
+                Consolidate Phases 1–9 into a coherent inference-engineering
+                story: what was measured on an NVIDIA Tesla T4 with
+                <code>Qwen/Qwen2.5-1.5B-Instruct</code>, what the trade-offs
+                are, and which configurations to prefer for latency vs memory.
+              </p>
+              <p>
+                This report <strong>does not invent new numbers</strong>. It
+                standardizes saved results and clearly flags measurements that
+                are not directly comparable.
+              </p>
+              <h2>Hardware and Software Card</h2>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Item</th>
+                      <th>Value</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>GPU</td>
+                      <td>NVIDIA Tesla T4 (15,360 MiB, CC 7.5)</td>
+                    </tr>
+                    <tr>
+                      <td>Model</td>
+                      <td><code>Qwen/Qwen2.5-1.5B-Instruct</code></td>
+                    </tr>
+                    <tr>
+                      <td>Typical precision</td>
+                      <td>FP16</td>
+                    </tr>
+                    <tr>
+                      <td>Engines</td>
+                      <td>Hugging Face Transformers, vLLM</td>
+                    </tr>
+                    <tr>
+                      <td>Attention (Transformers)</td>
+                      <td>PyTorch SDPA</td>
+                    </tr>
+                    <tr>
+                      <td>Quantization</td>
+                      <td>bitsandbytes 4-bit NF4 + double quant</td>
+                    </tr>
+                    <tr>
+                      <td>Primary runtime</td>
+                      <td>Google Colab GPU</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <h2>Evidence Map</h2>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th align="right">Phase</th>
+                      <th>Topic</th>
+                      <th>Saved results</th>
+                      <th>Notes</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td align="right">1</td>
+                      <td>Raw Transformers baseline</td>
+                      <td><code>results/phase-1-baseline.csv</code></td>
+                      <td>Prefill + context scaling</td>
+                    </tr>
+                    <tr>
+                      <td align="right">2</td>
+                      <td>Benchmark framework</td>
+                      <td>—</td>
+                      <td>Methodology / code; no archived CSV</td>
+                    </tr>
+                    <tr>
+                      <td align="right">3</td>
+                      <td>vLLM integration</td>
+                      <td>—</td>
+                      <td>Engine wired; apples-to-apples archive missing</td>
+                    </tr>
+                    <tr>
+                      <td align="right">4</td>
+                      <td>Concurrency</td>
+                      <td><code>results/phase-4/</code></td>
+                      <td>Strong vLLM scaling evidence</td>
+                    </tr>
+                    <tr>
+                      <td align="right">5</td>
+                      <td>Context + KV</td>
+                      <td><code>results/phase-5/</code></td>
+                      <td>Transformers exploratory + vLLM KV tables</td>
+                    </tr>
+                    <tr>
+                      <td align="right">6</td>
+                      <td>Scheduler pressure</td>
+                      <td><code>results/phase-6/</code></td>
+                      <td>Request metrics real; gauge samples unreliable</td>
+                    </tr>
+                    <tr>
+                      <td align="right">7</td>
+                      <td>GPU fundamentals</td>
+                      <td><code>results/phase-7/</code></td>
+                      <td>Idle/load/steady-state/batch</td>
+                    </tr>
+                    <tr>
+                      <td align="right">8</td>
+                      <td>Attention / prefill</td>
+                      <td><code>results/phase-8/</code></td>
+                      <td>Prompt-length prefill + memory</td>
+                    </tr>
+                    <tr>
+                      <td align="right">9</td>
+                      <td>Quantization</td>
+                      <td><code>results/phase-9/</code></td>
+                      <td>FP16 vs NF4</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <h2>Headline Findings</h2>
+              <h3>1. Concurrency is where vLLM wins</h3>
+              <p>
+                vLLM aggregate output throughput scaled from
+                <strong>31.37 → 1,431.73 tok/s</strong> between concurrency 1
+                and 32 (~<strong>45.6×</strong>), while mean latency rose from
+                ~1.51 s (C=2) to ~2.19 s (C=32).
+              </p>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th align="right">Concurrency</th>
+                      <th align="right">Aggregate tok/s</th>
+                      <th align="right">Mean latency (s)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td align="right">1</td>
+                      <td align="right">31.37</td>
+                      <td align="right">3.187</td>
+                    </tr>
+                    <tr>
+                      <td align="right">8</td>
+                      <td align="right">502.62</td>
+                      <td align="right">1.583</td>
+                    </tr>
+                    <tr>
+                      <td align="right">32</td>
+                      <td align="right">1431.73</td>
+                      <td align="right">2.192</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                <strong>Engineering takeaway:</strong> single-request benchmarks
+                understate serving engines. Continuous batching needs concurrent
+                work.
+              </p>
+              <h3>2. Context length raises memory and (often) latency</h3>
+              <p>
+                Transformers peak GPU memory rose with prompt length (~2.93 →
+                3.21 GB from ~397 → 1,486 tokens).
+              </p>
+              <p>
+                Under vLLM, longer prompts at fixed concurrency increased both
+                KV utilization and average latency (e.g. C=8: ~2.21 s → 3.43 s
+                from ~500 → ~2,000 tokens).
+              </p>
+              <p>
+                <strong>Engineering takeaway:</strong> KV cost scales with
+                <code>sequence_length × active_sequences</code>.
+              </p>
+              <h3>3. Prefill cost grows sharply at longer prompts</h3>
+              <p>
+                With FP16 + SDPA forward passes (<code>use_cache=False</code>):
+              </p>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th align="right">Prompt tokens</th>
+                      <th align="right">Prefill (ms)</th>
+                      <th align="right">Extra peak memory (MB)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td align="right">32</td>
+                      <td align="right">58.69</td>
+                      <td align="right">23.2</td>
+                    </tr>
+                    <tr>
+                      <td align="right">256</td>
+                      <td align="right">70.67</td>
+                      <td align="right">187.3</td>
+                    </tr>
+                    <tr>
+                      <td align="right">1024</td>
+                      <td align="right">371.51</td>
+                      <td align="right">741.9</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                From 32 → 1,024 tokens: mean prefill latency ≈
+                <strong>6.3×</strong> (58.69 → 371.51 ms), and
+                <em>additional</em> peak memory ≈ <strong>32×</strong> (23.2 →
+                741.9 MB).
+              </p>
+              <p>
+                These are <strong>full-model forward-pass</strong> costs
+                (<code>use_cache=False</code>), not an isolated attention-kernel
+                benchmark. Peak memory includes other allocations (activations,
+                vocabulary-sized logits, etc.).
+              </p>
+              <h3>
+                4. Explicit Transformers batching improves aggregate throughput
+              </h3>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th align="right">Batch size</th>
+                      <th align="right">Aggregate tok/s</th>
+                      <th align="right">Peak allocated (GiB)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td align="right">1</td>
+                      <td align="right">12.269</td>
+                      <td align="right">2.896</td>
+                    </tr>
+                    <tr>
+                      <td align="right">4</td>
+                      <td align="right">105.060</td>
+                      <td align="right">2.901</td>
+                    </tr>
+                    <tr>
+                      <td align="right">8</td>
+                      <td align="right">206.318</td>
+                      <td align="right">2.918</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                Batch size ≠ vLLM request concurrency. This experiment sets
+                Transformers batch size explicitly.
+              </p>
+              <h3>5. Warm-up and steady state matter</h3>
+              <p>
+                Early requests during GPU sampling were much slower than later
+                ones. After warm-up, steady-state generation (~200 tokens)
+                averaged <strong>~27.4 tok/s</strong> with ~4.4% throughput CV.
+              </p>
+              <p>
+                <strong>Engineering takeaway:</strong> exclude warm-up from
+                published latency numbers.
+              </p>
+              <h3>6. 4-bit NF4 saves memory, not speed (on this T4)</h3>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Metric</th>
+                      <th>FP16</th>
+                      <th>4-bit NF4</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Model footprint</td>
+                      <td>2.875 GiB</td>
+                      <td>1.045 GiB (−63.7%)</td>
+                    </tr>
+                    <tr>
+                      <td>Peak allocated</td>
+                      <td>2.890 GiB</td>
+                      <td>1.089 GiB (−62.3%)</td>
+                    </tr>
+                    <tr>
+                      <td>Mean generation latency (64 tokens)</td>
+                      <td>2.291 s</td>
+                      <td>5.136 s (<strong>2.24× slower</strong>)</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                <strong>Engineering takeaway:</strong> quantization is a
+                <strong>memory</strong> optimization here, not an automatic
+                latency win.
+              </p>
+              <h3>7. GPU utilization ≠ memory bandwidth proof</h3>
+              <p>
+                During sustained Transformers inference, mean GPU util was ~38%,
+                memory used ~3.1 GiB, power ~48 W. Utilization shows activity;
+                it does not by itself prove a compute- or bandwidth-bound
+                bottleneck. The tested Flash SDPA kernel was unsupported on the
+                T4 (compute capability 7.5) in this environment; that does not
+                claim every FlashAttention implementation is unavailable on all
+                T4 setups.
+              </p>
+              <h3>8. Scheduler pressure ≠ failure</h3>
+              <p>
+                At concurrency 128 with ~3k-token prompts, vLLM completed
+                <strong>128/128</strong> requests (~396 output tok/s, ~31 s mean
+                latency). Instantaneous Prometheus gauge scrapes in that run
+                were unreliable (mostly zeros); request-level outcomes remain
+                the trusted signal.
+              </p>
+              <h2>Comparability Warnings</h2>
+              <p>
+                Do <strong>not</strong> merge these into one fake leaderboard
+                without caveats:
+              </p>
+              <ol>
+                <li><code>max_new_tokens</code> differs (64 / 100 / 200).</li>
+                <li>Transformers in-process latency ≠ vLLM HTTP latency.</li>
+                <li>Phase 2–3 lack archived standardized CSVs.</li>
+                <li>
+                  Phase 8 measures forward/prefill passes; Phase 7/9 measure
+                  <code>generate()</code>.
+                </li>
+                <li>Colab GPU state and software versions vary across days.</li>
+              </ol>
+              <h2>Recommended Configurations (this model + T4)</h2>
+              <p>
+                These are baselines from the measured workloads—not universal
+                rules. Latency and throughput depend on prompt length, output
+                length, concurrency, and measurement boundary.
+              </p>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Goal</th>
+                      <th>Prefer</th>
+                      <th>Why</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Transformers latency-oriented baseline</td>
+                      <td>FP16 + SDPA</td>
+                      <td>
+                        Faster than NF4 in Phase 9 for the tested generate()
+                        workload
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>Memory-constrained baseline</td>
+                      <td>4-bit NF4</td>
+                      <td>~1.05 GiB footprint vs ~2.88 GiB</td>
+                    </tr>
+                    <tr>
+                      <td>
+                        Higher aggregate serving throughput (this benchmark)
+                      </td>
+                      <td>vLLM with higher concurrency</td>
+                      <td>Aggregate tok/s rose ~45.6× from C=1→32</td>
+                    </tr>
+                    <tr>
+                      <td>Studying prefill / prompt cost</td>
+                      <td>Phase 8 prompt sweep</td>
+                      <td>
+                        Full forward-pass latency + <em>additional</em> peak
+                        memory vs length
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>Studying batching without a server</td>
+                      <td>Transformers explicit batch</td>
+                      <td>Clear aggregate tok/s gains</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <h2>Reproduction (flagship paths)</h2>
+              <pre><code class="language-bash"># Install
+pip install -e .
+
+# Transformers baseline
+PYTHONPATH=src python experiments/01_baseline/baseline.py
+
+# vLLM server (separate terminal)
+vllm serve Qwen/Qwen2.5-1.5B-Instruct \
+  --dtype float16 --gpu-memory-utilization 0.8 \
+  --max-model-len 4096 --port 8000
+
+# Concurrency matrix
+PYTHONPATH=src python experiments/04_concurrency/run.py
+
+# GPU fundamentals / attention / quantization
+PYTHONPATH=src python experiments/07_gpu_performance/run.py
+PYTHONPATH=src python experiments/08_attention_optimization/run.py
+PYTHONPATH=src python experiments/09_quantization/run.py
+</code></pre>
+              <p>Colab notebooks used during development:</p>
+              <ul>
+                <li><code>docs/01_raw_transformers.ipynb</code></li>
+                <li><code>docs/phase9.ipynb</code></li>
+              </ul>
+              <h2>V1 Conclusion</h2>
+              <p>
+                This project demonstrates open-weight LLM inference as a
+                <strong>systems</strong> problem: prefill vs decode, KV growth,
+                concurrency/batching, scheduler admission, GPU activity,
+                attention backends, and precision trade-offs.
+              </p>
+              <p>For this V1 portfolio on a Tesla T4 with Qwen2.5-1.5B:</p>
+              <ul>
+                <li>
+                  In this benchmark,
+                  <strong
+                    >vLLM achieved higher aggregate throughput as concurrency
+                    increased</strong
+                  >.
+                </li>
+                <li>
+                  <strong>FP16 + SDPA</strong> is the Transformers
+                  latency-oriented baseline here (faster than NF4 in Phase 9;
+                  still workload-dependent).
+                </li>
+                <li>
+                  Use <strong>4-bit NF4</strong> when memory is the binding
+                  constraint and slower generation is acceptable.
+                </li>
+                <li>
+                  Always separate <strong>warm-up</strong> from steady-state
+                  numbers, and treat utilization metrics as supporting
+                  evidence—not proof of a specific bottleneck.
+                </li>
+              </ul>
+              <h2>Status</h2>
+              <p>
+                <strong>Phase 10 / V1 report complete</strong> — consolidated
+                measured trade-offs with explicit limitations.
+              </p>
+            </div>
+          </article>
+          <article id="serving-1">
+            <div class="phase">Serving · Step 01</div>
+            <h1>Serving path</h1>
+            <div class="intro">
+              <h3>How does a request reach the GPU?</h3>
+              <p>
+                I deployed vLLM behind Modal authentication and routed client
+                requests through a local FastAPI gateway. The gateway became the
+                place to enforce limits and record timings.
+              </p>
+            </div>
+            <div class="row">
+              <h3>Experiment notes</h3>
+              <a
+                href="https://github.com/chistym17/llm-inference-lab/tree/main/experiments/v2/01_serving_path"
+                >GitHub source ↗</a
+              >
+            </div>
+            <div class="notes">
+              <h2>What we did</h2>
+              <ul>
+                <li>
+                  Deployed <code>Qwen/Qwen2.5-1.5B-Instruct</code> with vLLM on
+                  Modal (NVIDIA T4, FP16).
+                </li>
+                <li>
+                  Kept the engine behind Modal auth (proxy token); no public
+                  unauthenticated endpoint.
+                </li>
+                <li>
+                  Added a local FastAPI gateway that validates input and
+                  forwards chat completions upstream.
+                </li>
+                <li>Ran a direct Modal smoke, then gateway Stage 1 checks.</li>
+              </ul>
+              <h2>What worked</h2>
+              <ul>
+                <li>
+                  Modal <code>/health</code> returned 200 after image/tokenizer
+                  pins (<code>vllm==0.11.0</code>,
+                  <code>transformers==4.57.6</code>,
+                  <code>tokenizers==0.22.2</code>).
+                </li>
+                <li>
+                  Direct Modal chat completion returned 200 with a short reply.
+                </li>
+                <li>
+                  Direct smoke usage sample: <code>prompt_tokens=36</code>,
+                  <code>completion_tokens=10</code>,
+                  <code>total_tokens=46</code>.
+                </li>
+                <li>
+                  Gateway rejects blank messages, oversized prompts
+                  (<code>413</code>), and out-of-range
+                  <code>max_tokens</code> (<code>400</code>) without crashing.
+                </li>
+              </ul>
+              <h2>What failed or stayed unverified</h2>
+              <ul>
+                <li>
+                  First image used unpinned <code>transformers</code> and
+                  crashed on
+                  <code>Qwen2Tokenizer.all_special_tokens_extended</code> (fixed
+                  by pins above).
+                </li>
+                <li>
+                  Authenticated endpoint without a proxy token returned
+                  <code>401</code> (expected).
+                </li>
+                <li>
+                  Gateway vs direct-vLLM latency split is only a smoke
+                  measurement here; Stage 2 will instrument request IDs and
+                  repeated samples.
+                </li>
+                <li>
+                  Cold-start / scale-to-zero cost is not quantified yet (Stage
+                  8).
+                </li>
+              </ul>
+              <h2>Environment</h2>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Item</th>
+                      <th>Value</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Model</td>
+                      <td><code>Qwen/Qwen2.5-1.5B-Instruct</code></td>
+                    </tr>
+                    <tr>
+                      <td>Precision</td>
+                      <td>FP16</td>
+                    </tr>
+                    <tr>
+                      <td>GPU</td>
+                      <td>NVIDIA T4 (Modal)</td>
+                    </tr>
+                    <tr>
+                      <td>Engine</td>
+                      <td>vLLM <code>0.11.0</code></td>
+                    </tr>
+                    <tr>
+                      <td>Gateway</td>
+                      <td>FastAPI + httpx</td>
+                    </tr>
+                    <tr>
+                      <td>Config</td>
+                      <td>
+                        <code>gpu_memory_utilization=0.8</code>,
+                        <code>max_model_len=4096</code>, scaledown ~5 min
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <h2>Workload</h2>
+              <p>
+                One variable for this phase: introduce a FastAPI gateway in
+                front of an already-working Modal vLLM server.
+              </p>
+              <p>
+                Smoke prompt: short chat completion, <code>max_tokens=32</code>,
+                <code>temperature=0</code>.
+              </p>
+              <h2>Numbers</h2>
+              <p>
+                Raw rows: <code>results/v2/phase-1/smoke_test.json</code> (local
+                only, gitignored).
+              </p>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Check</th>
+                      <th>Expected</th>
+                      <th>Notes</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Direct Modal health</td>
+                      <td>200</td>
+                      <td>Verified in <code>modal run</code> smoke</td>
+                    </tr>
+                    <tr>
+                      <td>Direct Modal chat</td>
+                      <td>200</td>
+                      <td>10 completion tokens in sample</td>
+                    </tr>
+                    <tr>
+                      <td>Gateway health</td>
+                      <td>upstream ok when warm</td>
+                      <td>See local JSON</td>
+                    </tr>
+                    <tr>
+                      <td>Valid gateway chat</td>
+                      <td>200</td>
+                      <td>See local JSON</td>
+                    </tr>
+                    <tr>
+                      <td>Blank message</td>
+                      <td>422</td>
+                      <td>Validation</td>
+                    </tr>
+                    <tr>
+                      <td>Oversized input</td>
+                      <td>413</td>
+                      <td><code>GATEWAY_MAX_INPUT_CHARS</code></td>
+                    </tr>
+                    <tr>
+                      <td>Huge max_tokens</td>
+                      <td>400</td>
+                      <td>Cap via <code>GATEWAY_MAX_TOKENS</code></td>
+                    </tr>
+                    <tr>
+                      <td>3 sequential chats</td>
+                      <td>all 200</td>
+                      <td>Response isolation smoke</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                Sample counts are small (n=1 for direct Modal chat, n=3
+                sequential gateway chats). Treat as path verification, not a
+                latency benchmark.
+              </p>
+              <h2>Decision</h2>
+              <p>
+                Keep Modal vLLM private and put FastAPI in front as the only
+                app-facing surface. Enough for Stage 1; do not claim production
+                readiness yet.
+              </p>
+              <h2>Limitation</h2>
+              <p>
+                <code>latency_ms</code> on the gateway today is wall time for
+                the upstream HTTP call (queue + generation + transfer), not pure
+                GPU time.
+              </p>
+              <h2>Next step</h2>
+              <p>
+                Stage 2: request IDs, structured logs, and repeated
+                direct-vs-gateway latency comparison with p50/p95.
+              </p>
+            </div>
+          </article>
+          <article id="serving-2">
+            <div class="phase">Serving · Step 02</div>
+            <h1>Instrumentation</h1>
+            <div class="intro">
+              <h3>How much time does the gateway add?</h3>
+              <p>
+                I added request IDs and separate timers, then interleaved ten
+                pairs of warm requests. The gateway path added 43.6 ms at the
+                median compared with calling Modal directly.
+              </p>
+            </div>
+            <div class="row">
+              <h3>Experiment notes</h3>
+              <a
+                href="https://github.com/chistym17/llm-inference-lab/tree/main/experiments/v2/02_instrumentation"
+                >GitHub source ↗</a
+              >
+            </div>
+            <div class="notes">
+              <h2>What we did</h2>
+              <ul>
+                <li>
+                  Added request IDs, structured JSON logs, and split timers
+                  (<code>gateway_ms</code> / <code>upstream_ms</code>).
+                </li>
+                <li>
+                  Compared direct Modal vLLM vs FastAPI→vLLM with warmup
+                  excluded from percentiles.
+                </li>
+                <li>
+                  Fixed the harness until the comparison was fair: warm both
+                  paths, interleaved pairs, persistent httpx keep-alive on both
+                  sides.
+                </li>
+              </ul>
+              <h2>What worked</h2>
+              <ul>
+                <li>Instrumentation fields and logs behave as intended.</li>
+                <li>
+                  After a fair protocol, <strong>direct ≤ gateway</strong> as
+                  expected.
+                </li>
+                <li>
+                  FastAPI handler overhead is negligible vs generation (<code
+                    >gateway_ms ≈ upstream_ms</code
+                  >).
+                </li>
+              </ul>
+              <h2>What failed or stayed unverified</h2>
+              <ul>
+                <li>
+                  Early runs were misleading: sequential order (cold direct) and
+                  <code>urllib</code> without keep-alive inflated direct
+                  latency. Those are not used for the final overhead claim.
+                </li>
+                <li>
+                  <code>upstream_ms</code> is still HTTP time to vLLM, not pure
+                  GPU time.
+                </li>
+              </ul>
+              <h2>Environment</h2>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Item</th>
+                      <th>Value</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Model</td>
+                      <td><code>Qwen/Qwen2.5-1.5B-Instruct</code></td>
+                    </tr>
+                    <tr>
+                      <td>GPU</td>
+                      <td>NVIDIA T4 (Modal)</td>
+                    </tr>
+                    <tr>
+                      <td>Prompt</td>
+                      <td><code>Say hello in one short sentence.</code></td>
+                    </tr>
+                    <tr>
+                      <td>Tokens</td>
+                      <td>prompt 36, completion 10</td>
+                    </tr>
+                    <tr>
+                      <td>max_tokens</td>
+                      <td>32</td>
+                    </tr>
+                    <tr>
+                      <td>Protocol</td>
+                      <td>
+                        warmup both (2 each), then 10 interleaved pairs;
+                        persistent httpx
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>Clocks</td>
+                      <td><code>time.perf_counter()</code></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <h2>Numbers</h2>
+              <p>
+                Raw rows:
+                <code>results/v2/phase-2/latency_compare.json</code> (local
+                only).
+              </p>
+              <h3>Warmup (excluded from p50/p95)</h3>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Path</th>
+                      <th>samples (ms)</th>
+                      <th align="right">mean (ms)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Direct</td>
+                      <td>1849, 622</td>
+                      <td align="right">1235</td>
+                    </tr>
+                    <tr>
+                      <td>Gateway</td>
+                      <td>1240, 703</td>
+                      <td align="right">972</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                Replica was already warm-ish this session (no 10–20 s cold
+                hits).
+              </p>
+              <h3>Measured steady-state (n=10 pairs)</h3>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Path</th>
+                      <th align="right">n</th>
+                      <th align="right">client p50 (ms)</th>
+                      <th align="right">client p95 (ms)</th>
+                      <th align="right">mean (ms)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Direct vLLM</td>
+                      <td align="right">10</td>
+                      <td align="right"><strong>672.4</strong></td>
+                      <td align="right"><strong>720.9</strong></td>
+                      <td align="right">668.7</td>
+                    </tr>
+                    <tr>
+                      <td>Gateway</td>
+                      <td align="right">10</td>
+                      <td align="right"><strong>716.0</strong></td>
+                      <td align="right"><strong>729.0</strong></td>
+                      <td align="right">702.8</td>
+                    </tr>
+                    <tr>
+                      <td>Overhead (gateway − direct)</td>
+                      <td align="right"></td>
+                      <td align="right"><strong>+43.6</strong></td>
+                      <td align="right"><strong>+8.1</strong></td>
+                      <td align="right"><strong>+34.1</strong></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>Gateway internal (measured):</p>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Timer</th>
+                      <th align="right">p50 (ms)</th>
+                      <th align="right">p95 (ms)</th>
+                      <th align="right">mean (ms)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><code>gateway_ms</code></td>
+                      <td align="right">710.7</td>
+                      <td align="right">724.0</td>
+                      <td align="right">697.7</td>
+                    </tr>
+                    <tr>
+                      <td><code>upstream_ms</code></td>
+                      <td align="right">710.5</td>
+                      <td align="right">723.8</td>
+                      <td align="right">697.5</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                Handler add-on ≈ <strong>0.2 ms</strong> mean. Most of the
+                ~30–45 ms client overhead is localhost hop + gateway process,
+                still small vs ~0.7 s generation.
+              </p>
+              <h2>Decision</h2>
+              <p>
+                Keep the instrumented gateway. For this short chat workload, the
+                FastAPI layer adds on the order of
+                <strong>tens of milliseconds</strong> end-to-end, not hundreds.
+                Optimize the engine/path later, not the gateway plumbing.
+              </p>
+              <h2>Limitation</h2>
+              <p>
+                n=10, one prompt size, Modal network variance. Overhead p95
+                looking smaller than p50 is just sample noise on a small n.
+              </p>
+              <h2>Next step</h2>
+              <p>
+                Stage 3: streaming, TTFT, and disconnect/cancellation behavior.
+              </p>
+            </div>
+          </article>
+          <article id="serving-3">
+            <div class="phase">Serving · Step 03</div>
+            <h1>Streaming</h1>
+            <div class="intro">
+              <h3>When can the user start reading?</h3>
+              <p>
+                I forwarded server-sent events as they arrived. Median time to
+                the first streamed token was 501 ms. The non-streaming client
+                waited 716 ms for a complete answer. These timings describe
+                different milestones.
+              </p>
+            </div>
+            <div class="row">
+              <h3>Experiment notes</h3>
+              <a
+                href="https://github.com/chistym17/llm-inference-lab/tree/main/experiments/v2/03_streaming"
+                >GitHub source ↗</a
+              >
+            </div>
+            <div class="notes">
+              <h2>What we did</h2>
+              <ul>
+                <li>
+                  Extended the gateway chat API with
+                  <code>stream: true</code> (and <code>X-Stream: true</code>).
+                </li>
+                <li>
+                  Proxied vLLM SSE through FastAPI without buffering the full
+                  answer.
+                </li>
+                <li>
+                  Compared non-stream vs stream (TTFT, total, inter-chunk) plus
+                  a disconnect smoke.
+                </li>
+                <li>
+                  Fixed <code>httpx</code> stream open (<code>timeout</code> on
+                  <code>build_request</code>, not <code>send</code>).
+                </li>
+              </ul>
+              <h2>What worked</h2>
+              <ul>
+                <li>
+                  Stream responses are real SSE:
+                  <code>content-type: text/event-stream</code>,
+                  <code>gateway_mode=stream</code>,
+                  <code>saw_data_prefix=true</code>.
+                </li>
+                <li>
+                  Client sees incremental content (~9 content chunks per short
+                  reply).
+                </li>
+                <li>
+                  Streaming <strong>TTFT</strong> is clearly lower than
+                  non-stream wait-for-full-body.
+                </li>
+                <li>Disconnect smoke aborted after the first content chunk.</li>
+              </ul>
+              <h2>What failed or stayed unverified</h2>
+              <ul>
+                <li>
+                  Earlier runs returned non-stream JSON (stale process / stream
+                  path not hit). Discarded for TTFT claims.
+                </li>
+                <li>
+                  Disconnect proves
+                  <strong>client abort + gateway can stop forwarding</strong>.
+                  It does <strong>not</strong> prove vLLM GPU cancel (Stage 6).
+                </li>
+              </ul>
+              <h2>Environment</h2>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Item</th>
+                      <th>Value</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Model</td>
+                      <td><code>Qwen/Qwen2.5-1.5B-Instruct</code></td>
+                    </tr>
+                    <tr>
+                      <td>GPU</td>
+                      <td>NVIDIA T4 (Modal)</td>
+                    </tr>
+                    <tr>
+                      <td>Prompt</td>
+                      <td><code>Say hello in one short sentence.</code></td>
+                    </tr>
+                    <tr>
+                      <td>Tokens</td>
+                      <td>~36 prompt / 10 completion</td>
+                    </tr>
+                    <tr>
+                      <td>max_tokens</td>
+                      <td>32</td>
+                    </tr>
+                    <tr>
+                      <td>Protocol</td>
+                      <td>
+                        warmup both modes, 8 interleaved pairs, 1 disconnect
+                        abort
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>Clocks</td>
+                      <td>
+                        client <code>perf_counter</code>; TTFT = first non-empty
+                        <code>delta.content</code>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <h2>Numbers</h2>
+              <p>
+                Raw rows:
+                <code>results/v2/phase-3/streaming_compare.json</code> (local
+                only). Measured n=8.
+              </p>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Mode</th>
+                      <th align="right">TTFT p50 (ms)</th>
+                      <th align="right">TTFT p95 (ms)</th>
+                      <th align="right">Total p50 (ms)</th>
+                      <th align="right">Total p95 (ms)</th>
+                      <th align="right">mean content chunks</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Non-stream</td>
+                      <td align="right">716.0*</td>
+                      <td align="right">845.2*</td>
+                      <td align="right"><strong>716.0</strong></td>
+                      <td align="right"><strong>845.2</strong></td>
+                      <td align="right">1</td>
+                    </tr>
+                    <tr>
+                      <td>Stream</td>
+                      <td align="right"><strong>501.1</strong></td>
+                      <td align="right"><strong>578.9</strong></td>
+                      <td align="right"><strong>785.2</strong></td>
+                      <td align="right"><strong>887.7</strong></td>
+                      <td align="right"><strong>9</strong></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>*For non-stream, TTFT is defined as total (full body).</p>
+              <p>
+                Inter-chunk gaps (stream, 64 gaps): p50 <strong>1.8 ms</strong>,
+                p95 <strong>99.2 ms</strong>, mean <strong>27.9 ms</strong>.
+              </p>
+              <p>
+                Disconnect smoke: aborted=<code>true</code>, chunks=1, TTFT≈514
+                ms, total≈515 ms.
+              </p>
+              <p>
+                Warmup (excluded): non-stream first hit ~2.4 s; stream warmups
+                already ~0.7–0.9 s total.
+              </p>
+              <h2>Decision</h2>
+              <p>
+                Use streaming for interactive UX: first tokens arrive ~<strong
+                  >200 ms earlier</strong
+                >
+                (p50 TTFT 501 vs 716) on this short chat. Total generation time
+                stays similar (~0.7–0.8 s). Keep non-stream for simple batch
+                checks.
+              </p>
+              <h2>Limitation</h2>
+              <p>
+                Short reply (10 completion tokens). Larger outputs will show a
+                bigger TTFT-vs-total gap. GPU cancel on disconnect still
+                unverified.
+              </p>
+              <h2>Next step</h2>
+              <p>
+                Stage 4: repeatable load harness (concurrency, open/closed
+                loop).
+              </p>
+            </div>
+          </article>
+          <article id="serving-4">
+            <div class="phase">Serving · Step 04</div>
+            <h1>Load testing</h1>
+            <div class="intro">
+              <h3>How does traffic shape affect latency?</h3>
+              <p>
+                I compared clients that wait for completion with requests sent
+                at a fixed rate. The four-client run recorded a 9,427 ms p95,
+                higher than the eight-client run. These short samples show why a
+                median alone can hide long waits.
+              </p>
+            </div>
+            <div class="row">
+              <h3>Experiment notes</h3>
+              <a
+                href="https://github.com/chistym17/llm-inference-lab/tree/main/experiments/v2/04_load_harness"
+                >GitHub source ↗</a
+              >
+            </div>
+            <div class="notes">
+              <h2>What we did</h2>
+              <ul>
+                <li>
+                  Built a client-side load harness against the FastAPI gateway.
+                </li>
+                <li>
+                  Ran closed-loop concurrency sweeps and one open-loop RPS run.
+                </li>
+                <li>
+                  Saved raw per-request JSON under
+                  <code>results/v2/phase-4/</code> (gitignored).
+                </li>
+              </ul>
+              <h2>What this is / is not</h2>
+              <ul>
+                <li>
+                  <strong>Is:</strong> load generation + measurement
+                  (closed/open arrival patterns in the <strong>client</strong>).
+                </li>
+                <li>
+                  <strong>Is not:</strong> gateway admission queue (Stage 5) or
+                  a custom vLLM scheduler.
+                </li>
+              </ul>
+              <h2>Environment</h2>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Item</th>
+                      <th>Value</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Model</td>
+                      <td><code>Qwen/Qwen2.5-1.5B-Instruct</code></td>
+                    </tr>
+                    <tr>
+                      <td>GPU</td>
+                      <td>NVIDIA T4 (Modal)</td>
+                    </tr>
+                    <tr>
+                      <td>Path</td>
+                      <td>local FastAPI → Modal vLLM</td>
+                    </tr>
+                    <tr>
+                      <td>max_tokens</td>
+                      <td>32</td>
+                    </tr>
+                    <tr>
+                      <td>prompt_chars</td>
+                      <td>80</td>
+                    </tr>
+                    <tr>
+                      <td>stream</td>
+                      <td>false</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <h2>Numbers</h2>
+              <p>
+                Measured rows only (warmup excluded from percentiles). All runs:
+                <strong>0 failures</strong>.
+              </p>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Mode</th>
+                      <th>knobs</th>
+                      <th>n ok/fail</th>
+                      <th align="right">latency p50 (ms)</th>
+                      <th align="right">latency p95 (ms)</th>
+                      <th align="right">output tok/s</th>
+                      <th align="right">wall (s)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>closed</td>
+                      <td>c=1, n=10</td>
+                      <td>10/0</td>
+                      <td align="right"><strong>1127</strong></td>
+                      <td align="right"><strong>1295</strong></td>
+                      <td align="right">27.2</td>
+                      <td align="right">11.8</td>
+                    </tr>
+                    <tr>
+                      <td>closed</td>
+                      <td>c=4, n=20</td>
+                      <td>20/0</td>
+                      <td align="right"><strong>1336</strong></td>
+                      <td align="right"><strong>9427</strong></td>
+                      <td align="right">43.4</td>
+                      <td align="right">14.8</td>
+                    </tr>
+                    <tr>
+                      <td>closed</td>
+                      <td>c=8, n=24</td>
+                      <td>24/0</td>
+                      <td align="right"><strong>1433</strong></td>
+                      <td align="right"><strong>2200</strong></td>
+                      <td align="right"><strong>155.4</strong></td>
+                      <td align="right">4.9</td>
+                    </tr>
+                    <tr>
+                      <td>open</td>
+                      <td>rps=2, n=20</td>
+                      <td>20/0</td>
+                      <td align="right"><strong>1214</strong></td>
+                      <td align="right"><strong>1291</strong></td>
+                      <td align="right">60.1</td>
+                      <td align="right">10.7</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <h3>Reading</h3>
+              <ul>
+                <li>
+                  <strong>c=1 → c=8:</strong> more concurrency raises p50 a bit
+                  (1.13 s → 1.43 s) but
+                  <strong>aggregate tok/s rises a lot</strong> (27 → 155) — vLLM
+                  batching/sharing the GPU.
+                </li>
+                <li>
+                  <strong>c=4 p95 ~9.4 s</strong> is a heavy tail (a few
+                  multi-second outliers), not the typical request. Treat as
+                  variance/queueing noise; don’t use that p95 alone as capacity.
+                </li>
+                <li>
+                  <strong>Open rps=2:</strong> starts every 0.5 s; with ~1.2 s
+                  latency, a few requests overlap. Steady and healthy at this
+                  light open-loop rate (no failures).
+                </li>
+              </ul>
+              <h2>Decision</h2>
+              <p>
+                Harness is good enough to reproduce load shapes for Stage 5.
+                Next overload work should push past comfortable concurrency/RPS
+                until latency/errors degrade predictably.
+              </p>
+              <h2>Limitation</h2>
+              <p>
+                Single short prompt size; no GPU util scrape in this stage.
+                Open-loop only tested at 2 rps. c=4 tail needs more repeats if
+                cited publicly.
+              </p>
+              <h2>Next step</h2>
+              <p>
+                Stage 5: admission control (bound in-flight work / reject under
+                overload).
+              </p>
+            </div>
+          </article>
+          <article id="serving-5">
+            <div class="phase">Serving · Step 05</div>
+            <h1>Admission control</h1>
+            <div class="intro">
+              <h3>What should happen at capacity?</h3>
+              <p>
+                I compared limits of 4, 6 and 8 with an uncapped gateway. Six
+                gave the lowest accepted p95 in this test but rejected 26 of 32
+                calls. All five sequential recovery requests succeeded.
+              </p>
+            </div>
+            <div class="row">
+              <h3>Experiment notes</h3>
+              <a
+                href="https://github.com/chistym17/llm-inference-lab/tree/main/experiments/v2/05_admission_control"
+                >GitHub source ↗</a
+              >
+            </div>
+            <div class="notes">
+              <h2>What we did</h2>
+              <ul>
+                <li>
+                  Added per-process non-blocking in-flight admission
+                  (<code>serving/gateway/admission.py</code>).
+                </li>
+                <li>
+                  Overload → immediate <strong>429</strong> +
+                  <code>Retry-After</code> +
+                  <code>X-Error-Class: admission_rejected</code> (no queue).
+                </li>
+                <li>
+                  Slots acquired after validation, released in
+                  <code>finally</code> (JSON + SSE).
+                </li>
+                <li>
+                  A/B under closed-loop c=16: unlimited vs limits
+                  <strong>4 / 6 / 8</strong>, plus recovery c=1.
+                </li>
+                <li>
+                  Raw rows: <code>results/v2/phase-5/</code> (gitignored).
+                </li>
+              </ul>
+              <h2>Decisions (locked)</h2>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Decision</th>
+                      <th>Choice</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>1</td>
+                      <td>In-flight limit</td>
+                      <td>
+                        <strong><code>GATEWAY_MAX_IN_FLIGHT=6</code></strong>
+                        (measured vs 4/8; <code>&lt;=0</code> = unlimited).
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>2</td>
+                      <td>Overload policy</td>
+                      <td>Immediate reject (no queue).</td>
+                    </tr>
+                    <tr>
+                      <td>3</td>
+                      <td>HTTP response</td>
+                      <td>
+                        429 + <code>Retry-After</code> +
+                        <code>X-Error-Class: admission_rejected</code>.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>4</td>
+                      <td>Limit scope</td>
+                      <td>Per application process (single uvicorn worker).</td>
+                    </tr>
+                    <tr>
+                      <td>5</td>
+                      <td>Slot lifecycle</td>
+                      <td>
+                        Acquire after validation; release in
+                        <code>finally</code>.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>6</td>
+                      <td>Success criteria</td>
+                      <td>
+                        Under overload: rejects &gt; 0; accepted p95 ≤ unlimited
+                        baseline; recovery → 0 rejects.
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <h2>Environment</h2>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Item</th>
+                      <th>Value</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Model</td>
+                      <td><code>Qwen/Qwen2.5-1.5B-Instruct</code></td>
+                    </tr>
+                    <tr>
+                      <td>GPU</td>
+                      <td>NVIDIA T4 (Modal)</td>
+                    </tr>
+                    <tr>
+                      <td>Path</td>
+                      <td>local FastAPI → Modal vLLM</td>
+                    </tr>
+                    <tr>
+                      <td>max_tokens</td>
+                      <td>32</td>
+                    </tr>
+                    <tr>
+                      <td>prompt_chars</td>
+                      <td>80</td>
+                    </tr>
+                    <tr>
+                      <td>stream</td>
+                      <td>false</td>
+                    </tr>
+                    <tr>
+                      <td>load</td>
+                      <td>closed c=16 n=32 (recovery c=1 n=5)</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <h2>Numbers</h2>
+              <p>
+                Source:
+                <code
+                  >results/v2/phase-5/{baseline,admit4,admit6,admit8}_c16.json</code
+                >, <code>recovery_c1.json</code>.
+              </p>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Config</th>
+                      <th align="right">limit</th>
+                      <th>load</th>
+                      <th align="right">ok</th>
+                      <th align="right">429</th>
+                      <th align="right">accepted p50</th>
+                      <th align="right">accepted p95</th>
+                      <th align="right">tok/s</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>baseline</td>
+                      <td align="right">off</td>
+                      <td>c=16</td>
+                      <td align="right">32</td>
+                      <td align="right">0</td>
+                      <td align="right">1561</td>
+                      <td align="right">2172</td>
+                      <td align="right">274.6</td>
+                    </tr>
+                    <tr>
+                      <td>controlled</td>
+                      <td align="right">4</td>
+                      <td>c=16</td>
+                      <td align="right">4</td>
+                      <td align="right">28</td>
+                      <td align="right">2060</td>
+                      <td align="right">2076</td>
+                      <td align="right">61.5</td>
+                    </tr>
+                    <tr>
+                      <td>controlled</td>
+                      <td align="right">6</td>
+                      <td>c=16</td>
+                      <td align="right">6</td>
+                      <td align="right">26</td>
+                      <td align="right">1977</td>
+                      <td align="right">1980</td>
+                      <td align="right">96.8</td>
+                    </tr>
+                    <tr>
+                      <td>controlled</td>
+                      <td align="right">8</td>
+                      <td>c=16</td>
+                      <td align="right">8</td>
+                      <td align="right">24</td>
+                      <td align="right">2160</td>
+                      <td align="right">2163</td>
+                      <td align="right">118.2</td>
+                    </tr>
+                    <tr>
+                      <td>recovery</td>
+                      <td align="right">6</td>
+                      <td>c=1</td>
+                      <td align="right">5</td>
+                      <td align="right">0</td>
+                      <td align="right">1169</td>
+                      <td align="right">1231</td>
+                      <td align="right">27.2</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <h2>What worked</h2>
+              <ul>
+                <li>
+                  Admission rejects under overload exactly at the configured cap
+                  (ok ≈ limit).
+                </li>
+                <li>
+                  Accepted p95 at limit 6 (<strong>1980 ms</strong>) stays below
+                  unlimited baseline p95 (<strong>2172 ms</strong>).
+                </li>
+                <li>Recovery: 0×429 after overload.</li>
+              </ul>
+              <h2>What failed / unverified</h2>
+              <ul>
+                <li>
+                  First <code>admit8</code> artifact was invalid (looked
+                  unlimited); re-run fixed it.
+                </li>
+                <li>
+                  <code>/health</code> <code>in_flight→0</code> after recovery
+                  not saved as a file (only load JSON).
+                </li>
+                <li>
+                  Not measured: multi-worker / global admission; streaming under
+                  admission; light load c=2 reject rate.
+                </li>
+              </ul>
+              <h2>Decision</h2>
+              <p>
+                <strong
+                  >Lock default <code>GATEWAY_MAX_IN_FLIGHT=6</code></strong
+                >
+                (<code>.env</code>, <code>.env.example</code>, config default).
+                Best accepted p95 among 4/6/8; better tok/s than 4; 8 trades
+                worse accepted latency for more throughput.
+              </p>
+              <h2>Limitation</h2>
+              <p>
+                Single prompt size, JSON-only, one Modal T4 process, short n.
+                Limit is per gateway process only.
+              </p>
+              <h2>Next step</h2>
+              <p>
+                Stage 6: timeouts, cancellation, and whether disconnect stops
+                upstream GPU work.
+              </p>
+            </div>
+          </article>
+          <article id="serving-6">
+            <div class="phase">Serving · Step 06</div>
+            <h1>Timeouts and cancellation</h1>
+            <div class="intro">
+              <h3>What happens when a client leaves?</h3>
+              <p>
+                I distinguished the upstream timeout from the overall request
+                deadline and tested a stream disconnect. The gateway released
+                its slot and the vLLM running count dropped. The abort counter
+                did not establish a GPU kernel stop.
+              </p>
+            </div>
+            <div class="row">
+              <h3>Experiment notes</h3>
+              <a
+                href="https://github.com/chistym17/llm-inference-lab/tree/main/experiments/v2/06_timeouts_cancellation"
+                >GitHub source ↗</a
+              >
+            </div>
+            <div class="notes">
+              <h2>Decisions (locked for measurement)</h2>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Decision</th>
+                      <th>Choice</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>1</td>
+                      <td>Upstream hop timeout</td>
+                      <td>
+                        <code>GATEWAY_UPSTREAM_TIMEOUT_S</code> (FastAPI → vLLM
+                        httpx). Default 120.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>2</td>
+                      <td>Overall request deadline</td>
+                      <td>
+                        <code>GATEWAY_REQUEST_DEADLINE_S</code> wall clock from
+                        chat handler.
+                        <strong><code>&lt;=0</code> disables</strong> (default 0
+                        until measured).
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>3</td>
+                      <td>Classification</td>
+                      <td>
+                        Hop timeout alone → <code>504</code> +
+                        <code>upstream_timeout</code>. Deadline-bound →
+                        <code>504</code> + <code>request_deadline</code>.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>4</td>
+                      <td>Client disconnect</td>
+                      <td>
+                        Detect in SSE loop; <code>aclose()</code> upstream;
+                        release admission in <code>finally</code>.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>5</td>
+                      <td>Retries</td>
+                      <td>
+                        Gateway <strong>does not</strong> auto-retry
+                        chat/completions.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>6</td>
+                      <td>GPU cancel claim</td>
+                      <td>
+                        <strong>Not</strong> inferred from gateway alone.
+                        <code>gpu_cancel_proxy</code> is a latency hint only.
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <h2>What we built</h2>
+              <ul>
+                <li>
+                  <code>serving/gateway/deadline.py</code> — remaining time /
+                  effective hop timeout.
+                </li>
+                <li>Per-call httpx timeouts on JSON + stream open.</li>
+                <li>
+                  Stream loop: disconnect <strong>and</strong> deadline checks;
+                  always <code>upstream.aclose()</code>.
+                </li>
+                <li>
+                  <code>/health</code> exposes <code>upstream_timeout_s</code>,
+                  <code>request_deadline_s</code>.
+                </li>
+                <li>
+                  Probe runner:
+                  <code
+                    >python -m serving.clients.resilience_probes --experiment
+                    …</code
+                  >
+                </li>
+              </ul>
+              <h2>How to measure</h2>
+              <p>
+                Warm Modal. Restart gateway when env changes. One experiment at
+                a time from <code>open-llm-inference-platform</code>.
+              </p>
+              <h3>1 — Upstream timeout</h3>
+              <pre><code class="language-bash">GATEWAY_UPSTREAM_TIMEOUT_S=3 GATEWAY_REQUEST_DEADLINE_S=0 uvicorn serving.gateway.app:app --host 127.0.0.1 --port 8081
+</code></pre>
+              <pre><code class="language-bash">python -m serving.clients.resilience_probes --experiment upstream_timeout --max-tokens 256 --out-name upstream_timeout
+</code></pre>
+              <h3>2 — Overall deadline</h3>
+              <pre><code class="language-bash">GATEWAY_UPSTREAM_TIMEOUT_S=120 GATEWAY_REQUEST_DEADLINE_S=3 uvicorn serving.gateway.app:app --host 127.0.0.1 --port 8081
+</code></pre>
+              <pre><code class="language-bash">python -m serving.clients.resilience_probes --experiment request_deadline --max-tokens 256 --out-name request_deadline
+</code></pre>
+              <h3>3 — Client disconnect</h3>
+              <pre><code class="language-bash">GATEWAY_UPSTREAM_TIMEOUT_S=120 GATEWAY_REQUEST_DEADLINE_S=0 uvicorn serving.gateway.app:app --host 127.0.0.1 --port 8081
+</code></pre>
+              <pre><code class="language-bash">python -m serving.clients.resilience_probes --experiment client_disconnect --max-tokens 128 --out-name client_disconnect
+</code></pre>
+              <h3>4 — GPU cancel proxy (hint only)</h3>
+              <pre><code class="language-bash">python -m serving.clients.resilience_probes --experiment gpu_cancel_proxy --max-tokens 256 --out-name gpu_cancel_proxy
+</code></pre>
+              <h3>5 — Slot recovery</h3>
+              <pre><code class="language-bash">python -m serving.clients.resilience_probes --experiment slot_recovery --max-tokens 128 --out-name slot_recovery
+</code></pre>
+              <pre><code class="language-bash">curl -s http://127.0.0.1:8081/health
+</code></pre>
+              <h2>Numbers</h2>
+              <p>
+                Model <code>Qwen/Qwen2.5-1.5B-Instruct</code>, Modal T4. Source:
+                <code>results/v2/phase-6/*.json</code>.
+              </p>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Experiment</th>
+                      <th>client result</th>
+                      <th>error_class</th>
+                      <th>in_flight after</th>
+                      <th>pass?</th>
+                      <th>notes</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>upstream_timeout</td>
+                      <td>504 @ 3011 ms</td>
+                      <td>upstream_timeout</td>
+                      <td>0</td>
+                      <td>yes</td>
+                      <td>hop timeout 3s</td>
+                    </tr>
+                    <tr>
+                      <td>request_deadline</td>
+                      <td>504 @ 3014 ms</td>
+                      <td>request_deadline</td>
+                      <td>0</td>
+                      <td>yes</td>
+                      <td>deadline 3s, hop 120s</td>
+                    </tr>
+                    <tr>
+                      <td>client_disconnect</td>
+                      <td>aborted after 1 chunk @ 391 ms</td>
+                      <td>—</td>
+                      <td>0</td>
+                      <td>yes</td>
+                      <td>slot released</td>
+                    </tr>
+                    <tr>
+                      <td>gpu_cancel_proxy</td>
+                      <td>follow-up ok</td>
+                      <td>—</td>
+                      <td>0</td>
+                      <td>yes</td>
+                      <td>
+                        followup/baseline <strong>1.88</strong> (hint only)
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>slot_recovery</td>
+                      <td>burst 6 ok / 0×429</td>
+                      <td>—</td>
+                      <td>0</td>
+                      <td>yes</td>
+                      <td>after abort, capacity free</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <h2>Decision</h2>
+              <ul>
+                <li>
+                  Keep
+                  <strong><code>GATEWAY_REQUEST_DEADLINE_S=0</code></strong>
+                  (off) by default; enable when a product SLA needs an overall
+                  wall clock.
+                </li>
+                <li>
+                  Keep
+                  <strong><code>GATEWAY_UPSTREAM_TIMEOUT_S=120</code></strong>
+                  as the hop guard; short values (e.g. 3s) verified to return
+                  <code>504</code> + <code>upstream_timeout</code> and free the
+                  slot.
+                </li>
+                <li>
+                  Client disconnect closes the upstream HTTP stream and frees
+                  admission; <strong>do not claim GPU cancel</strong> — proxy
+                  ratio 1.88 only suggests the follow-up was not badly stalled.
+                </li>
+              </ul>
+              <h2>Limitation</h2>
+              <p>
+                No vLLM internal cancel API / metrics in this stage. Modal GPU
+                util not scraped. Probe <code>pass</code> is a checklist, not a
+                production SLA.
+              </p>
+              <h2>Next step</h2>
+              <p>Stage 7: observability and operational readiness.</p>
+            </div>
+          </article>
+          <article id="serving-7">
+            <div class="phase">Serving · Step 07</div>
+            <h1>Observability</h1>
+            <div class="intro">
+              <h3>Can a healthy gateway have an unavailable backend?</h3>
+              <p>
+                I separated process liveness from readiness. Readiness checks
+                vLLM, while the live endpoint can still respond during an
+                upstream outage. Prometheus metrics expose status codes, latency
+                and in-flight requests.
+              </p>
+            </div>
+            <div class="row">
+              <h3>Experiment notes</h3>
+              <a
+                href="https://github.com/chistym17/llm-inference-lab/tree/main/experiments/v2/07_observability"
+                >GitHub source ↗</a
+              >
+            </div>
+            <div class="notes">
+              <h2>What we did</h2>
+              <ul>
+                <li>
+                  Split health into liveness and readiness.
+                  <code>GET /health/live</code> does not call vLLM.
+                  <code>GET /health/ready</code> is 200 only when vLLM
+                  <code>/health</code> is 200. <code>GET /health</code> keeps
+                  the old body and adds <code>live</code> / <code>ready</code>.
+                </li>
+                <li>
+                  Exposed in-process Prometheus text on
+                  <code>GET /metrics</code>: request count by status and error
+                  class, latency histogram, in-flight gauge, upstream failures,
+                  client disconnects, admission rejects.
+                </li>
+                <li>
+                  Scraped vLLM <code>/metrics</code> directly for
+                  <code>vllm:num_requests_running</code> and
+                  <code
+                    >vllm:request_success_total{finished_reason=&quot;abort&quot;}</code
+                  >.
+                </li>
+                <li>
+                  Ran five probes. Raw JSON:
+                  <code>results/v2/phase-7/</code> (gitignored). One variable
+                  per run.
+                </li>
+              </ul>
+              <h2>Decisions (locked)</h2>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Decision</th>
+                      <th>Choice</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>1</td>
+                      <td>Liveness</td>
+                      <td>
+                        <code>GET /health/live</code> returns 200 and does not
+                        call vLLM.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>2</td>
+                      <td>Readiness</td>
+                      <td>
+                        <code>GET /health/ready</code> is 200 only when vLLM is
+                        healthy. At-cap in-flight is still ready.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>3</td>
+                      <td>Combined health</td>
+                      <td>
+                        <code>GET /health</code> keeps the old shape and adds
+                        <code>live</code> / <code>ready</code>.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>4</td>
+                      <td>Gateway metrics</td>
+                      <td>
+                        Prometheus text on <code>GET /metrics</code>. No
+                        Prometheus server, no Grafana.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>5</td>
+                      <td>Engine cancel signal</td>
+                      <td>
+                        Running-request gauge. The abort finish-reason counter
+                        did not move on this build.
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <h2>Environment</h2>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Item</th>
+                      <th>Value</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Model</td>
+                      <td><code>Qwen/Qwen2.5-1.5B-Instruct</code></td>
+                    </tr>
+                    <tr>
+                      <td>GPU</td>
+                      <td>NVIDIA T4 (Modal)</td>
+                    </tr>
+                    <tr>
+                      <td>vLLM</td>
+                      <td>0.11.0</td>
+                    </tr>
+                    <tr>
+                      <td>Gateway</td>
+                      <td>0.7.0, <code>prometheus-client</code> 0.26.0</td>
+                    </tr>
+                    <tr>
+                      <td>Precision</td>
+                      <td>float16</td>
+                    </tr>
+                    <tr>
+                      <td>Path</td>
+                      <td>local FastAPI → Modal vLLM</td>
+                    </tr>
+                    <tr>
+                      <td>Gateway timer</td>
+                      <td>
+                        chat handler entry to response (histogram
+                        <code>gateway_request_latency_ms</code>)
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>Client timer</td>
+                      <td>local HTTP round trip. Not GPU time.</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <h2>Workload</h2>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Experiment</th>
+                      <th>Variable</th>
+                      <th>Load</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>idle</td>
+                      <td>no chat</td>
+                      <td>health + both metric scrapes</td>
+                    </tr>
+                    <tr>
+                      <td>known_load</td>
+                      <td>8 sequential JSON chats</td>
+                      <td>max_tokens 32</td>
+                    </tr>
+                    <tr>
+                      <td>overload</td>
+                      <td>16 concurrent JSON chats</td>
+                      <td>max_tokens 32, in-flight cap 6</td>
+                    </tr>
+                    <tr>
+                      <td>upstream_down</td>
+                      <td>
+                        <code>VLLM_BASE_URL</code> pointed at a closed port
+                      </td>
+                      <td>health only</td>
+                    </tr>
+                    <tr>
+                      <td>cancel</td>
+                      <td>client closes after the first content chunk</td>
+                      <td>1 stream, max_tokens = min_tokens 128</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <h2>Numbers</h2>
+              <p>
+                Source files:
+                <code
+                  >results/v2/phase-7/{idle,known_load,overload,upstream_down,cancel}.json</code
+                >.
+              </p>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Experiment</th>
+                      <th align="right">n</th>
+                      <th>result</th>
+                      <th>pass?</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>idle</td>
+                      <td align="right">0 chats</td>
+                      <td>
+                        live 200, ready 200, gateway and vLLM
+                        <code>/metrics</code> both 200. running 0, abort 0
+                      </td>
+                      <td>yes</td>
+                    </tr>
+                    <tr>
+                      <td>known_load</td>
+                      <td align="right">8</td>
+                      <td>
+                        gateway ok count <strong>8</strong> = client ok
+                        <strong>8</strong>. client p50 <strong>820 ms</strong>.
+                        gateway mean <strong>4178 ms</strong>
+                      </td>
+                      <td>count yes, mean no</td>
+                    </tr>
+                    <tr>
+                      <td>overload</td>
+                      <td align="right">16</td>
+                      <td>
+                        ok <strong>6</strong> = success counter 6. 429
+                        <strong>10</strong> = admission counter 10. in-flight
+                        after <strong>0</strong>
+                      </td>
+                      <td>yes</td>
+                    </tr>
+                    <tr>
+                      <td>upstream_down</td>
+                      <td align="right">0 chats</td>
+                      <td>
+                        live <strong>200</strong>, ready <strong>503</strong>
+                      </td>
+                      <td>yes</td>
+                    </tr>
+                    <tr>
+                      <td>cancel</td>
+                      <td align="right">1 stream</td>
+                      <td>
+                        gateway disconnect <strong>+1</strong>. vLLM running
+                        <strong>0 → 1 → 0</strong> within the 1 s scrape. abort
+                        counter <strong>+0</strong>
+                      </td>
+                      <td>gauge yes, abort counter no</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                The known-load mean is not the typical request. The first two
+                chats were still cold (gateway <strong>17.8 s</strong> and
+                <strong>10.9 s</strong>). The other six were about
+                <strong>0.7–0.9 s</strong>, which is why p50 is 820 ms.
+              </p>
+              <h2>What worked</h2>
+              <ul>
+                <li>
+                  Liveness stays 200 when vLLM is unreachable. Readiness returns
+                  503.
+                </li>
+                <li>
+                  Under a known load, the gateway success counter matches the
+                  client (8/8).
+                </li>
+                <li>
+                  Under overload, accepted and 429 counts match the counters,
+                  and the in-flight gauge returns to 0.
+                </li>
+                <li>
+                  On client disconnect, the gateway records one disconnect
+                  (metric status 499). vLLM&#39;s running-request gauge shows
+                  the request arrive (1) and leave (0).
+                </li>
+              </ul>
+              <h2>What failed or stayed unverified</h2>
+              <ul>
+                <li>
+                  <code
+                    >vllm:request_success_total{finished_reason=&quot;abort&quot;}</code
+                  >
+                  stayed 0 after a disconnect that cleared the running gauge.
+                  That counter is not evidence of cancellation on vLLM 0.11.0
+                  here.
+                </li>
+                <li>
+                  Known-load latency mean does not match client p50, because two
+                  cold requests dominate the mean. p95 was not the claim and is
+                  not reported.
+                </li>
+                <li>
+                  The running gauge shows the request left the engine. It does
+                  not prove a CUDA kernel already on the GPU was interrupted
+                  mid-step.
+                </li>
+                <li>
+                  No Prometheus server, no dashboard. Metrics are per gateway
+                  process.
+                </li>
+              </ul>
+              <h2>Decision</h2>
+              <p>
+                Use <code>/health/live</code> and <code>/health/ready</code> as
+                the two health checks. Trust the gateway counters for request
+                count, 429s, and disconnects. For engine cancellation, use
+                <code>vllm:num_requests_running</code> (observed 0 → 1 → 0). Do
+                not use the abort finish-reason counter on this build.
+              </p>
+              <h2>Limitation</h2>
+              <p>
+                Single process, one T4, short JSON load plus one forced
+                128-token stream. Gateway latency is gateway-to-client time, not
+                GPU execution time.
+              </p>
+              <h2>How to reproduce</h2>
+              <p>
+                From <code>open-llm-inference-platform</code>, Modal warm.
+                Restart the gateway after code or env changes.
+              </p>
+              <pre><code class="language-bash">uvicorn serving.gateway.app:app --host 127.0.0.1 --port 8081
+</code></pre>
+              <pre><code class="language-bash">python -m serving.clients.observability_probes --experiment idle --out-name idle
+</code></pre>
+              <pre><code class="language-bash">python -m serving.clients.observability_probes --experiment known_load --requests 8 --max-tokens 32 --out-name known_load
+</code></pre>
+              <pre><code class="language-bash">python -m serving.clients.observability_probes --experiment overload --concurrency 16 --max-tokens 32 --out-name overload
+</code></pre>
+              <pre><code class="language-bash">VLLM_BASE_URL=http://127.0.0.1:9 uvicorn serving.gateway.app:app --host 127.0.0.1 --port 8081
+</code></pre>
+              <pre><code class="language-bash">python -m serving.clients.observability_probes --experiment upstream_down --out-name upstream_down
+</code></pre>
+              <pre><code class="language-bash">uvicorn serving.gateway.app:app --host 127.0.0.1 --port 8081
+</code></pre>
+              <pre><code class="language-bash">python -m serving.clients.observability_probes --experiment cancel --max-tokens 128 --out-name cancel
+</code></pre>
+              <h2>Next step</h2>
+              <p>Stage 8: capacity and deployment cost.</p>
+            </div>
+          </article>
+          <article id="serving-8">
+            <div class="phase">Serving · Step 08</div>
+            <h1>Capacity and cost</h1>
+            <div class="intro">
+              <h3>How much does a short session actually cost?</h3>
+              <p>
+                I measured the Modal billing difference across cold start, five
+                sequential calls, twenty calls at concurrency four and
+                scale-down. The bill was $0.089198. Idle time accounted for
+                447.1 seconds.
+              </p>
+            </div>
+            <div class="row">
+              <h3>Experiment notes</h3>
+              <a
+                href="https://github.com/chistym17/llm-inference-lab/tree/main/experiments/v2/08_capacity_cost"
+                >GitHub source ↗</a
+              >
+            </div>
+            <div class="notes">
+              <h2>What we did</h2>
+              <ul>
+                <li>
+                  Ran one on-demand lifecycle of
+                  <code>open-llm-v2-vllm</code> on a Modal T4: cold start from
+                  zero containers, a light warm load, a sustained warm load,
+                  then waited until Modal reported zero containers again.
+                </li>
+                <li>
+                  Priced that interval from the Modal billing report (after
+                  minus before), not from the sticker price alone.
+                </li>
+                <li>
+                  Compared that on-demand burst with a counterfactual hour kept
+                  as busy as the sustained run. The hour was not purchased.
+                </li>
+              </ul>
+              <p>
+                Raw file:
+                <code>results/v2/phase-8/session.json</code> (gitignored).
+              </p>
+              <h2>Environment</h2>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Item</th>
+                      <th>Value</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Model</td>
+                      <td><code>Qwen/Qwen2.5-1.5B-Instruct</code></td>
+                    </tr>
+                    <tr>
+                      <td>GPU</td>
+                      <td>NVIDIA T4 (Modal), one GPU</td>
+                    </tr>
+                    <tr>
+                      <td>vLLM</td>
+                      <td>0.11.0, float16</td>
+                    </tr>
+                    <tr>
+                      <td>Path</td>
+                      <td>local FastAPI → Modal vLLM</td>
+                    </tr>
+                    <tr>
+                      <td>T4 list price</td>
+                      <td>$0.59 per GPU-hour</td>
+                    </tr>
+                    <tr>
+                      <td>CPU list price</td>
+                      <td>$0.0473 per CPU-hour</td>
+                    </tr>
+                    <tr>
+                      <td>Memory list price</td>
+                      <td>$0.008 per GiB-hour</td>
+                    </tr>
+                    <tr>
+                      <td>Configured scale-down</td>
+                      <td>300 s with no requests</td>
+                    </tr>
+                    <tr>
+                      <td>Timers</td>
+                      <td>
+                        cold start is the first <code>/health/ready</code> poll
+                        until ready. Request latency is the client HTTP round
+                        trip. Idle is the last response until
+                        <code>modal container list</code> is empty. None of
+                        these are GPU-kernel time.
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <h2>Workload</h2>
+              <p>
+                One variable across the lifecycle: arrival pattern. Same prompt,
+                <code>max_tokens</code> 32, temperature 0.
+              </p>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Segment</th>
+                      <th>Shape</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>cold start</td>
+                      <td>container count was 0, then health until ready</td>
+                    </tr>
+                    <tr>
+                      <td>light</td>
+                      <td>5 requests, one at a time</td>
+                    </tr>
+                    <tr>
+                      <td>sustained</td>
+                      <td>20 requests, concurrency 4</td>
+                    </tr>
+                    <tr>
+                      <td>idle</td>
+                      <td>no further requests until the container was gone</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <h2>How dollars are counted</h2>
+              <ul>
+                <li>
+                  <strong>Session dollars</strong> are the Modal report delta
+                  for this app over the run: T4 + CPU + memory + network egress.
+                  Source: <code>modal_billing_report</code>. The uptime estimate
+                  was $0.092; the report was $0.089. The report is the number
+                  used below.
+                </li>
+                <li>
+                  <strong>Per successful request, on demand</strong> = session
+                  dollars / 25 successes. Cold start and idle are in the
+                  numerator.
+                </li>
+                <li>
+                  <strong>Per output token</strong> = the same session dollars /
+                  525 completion tokens. Prompt tokens are not in the
+                  denominator.
+                </li>
+                <li>
+                  <strong>Active-only</strong> drops the idle share. It is the
+                  cost of the seconds spent starting and serving.
+                </li>
+                <li>
+                  <strong>Always-on counterfactual</strong> = one GPU-hour at
+                  $0.59 times 1.0473. The 4.73% is this app&#39;s CPU+memory
+                  bill divided by its T4 bill before the run. It is not an extra
+                  hour of spend.
+                </li>
+              </ul>
+              <h2>Numbers</h2>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Segment</th>
+                      <th align="right">seconds</th>
+                      <th align="right">share of $0.089198</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>cold start</td>
+                      <td align="right">47.1</td>
+                      <td align="right">$0.0078</td>
+                    </tr>
+                    <tr>
+                      <td>light</td>
+                      <td align="right">30.7</td>
+                      <td align="right">$0.0051</td>
+                    </tr>
+                    <tr>
+                      <td>sustained</td>
+                      <td align="right">13.9</td>
+                      <td align="right">$0.0023</td>
+                    </tr>
+                    <tr>
+                      <td>idle</td>
+                      <td align="right">447.1</td>
+                      <td align="right">$0.0740</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                Bill delta: T4 $0.0849, CPU $0.0018, memory $0.0025, egress
+                $0.0001.
+              </p>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Load</th>
+                      <th align="right">n ok / fail</th>
+                      <th align="right">p50 (ms)</th>
+                      <th align="right">output tokens</th>
+                      <th align="right">output tok/s</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>light, warm, sequential</td>
+                      <td align="right">5 / 0</td>
+                      <td align="right">927</td>
+                      <td align="right">105</td>
+                      <td align="right">3.4</td>
+                    </tr>
+                    <tr>
+                      <td>sustained, warm, c=4</td>
+                      <td align="right">20 / 0</td>
+                      <td align="right">1017</td>
+                      <td align="right">420</td>
+                      <td align="right">30.2</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Cost figure</th>
+                      <th align="right">Value</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Session</td>
+                      <td align="right">$0.0892</td>
+                    </tr>
+                    <tr>
+                      <td>Per successful request, including idle</td>
+                      <td align="right">$0.00357</td>
+                    </tr>
+                    <tr>
+                      <td>Per output token, including idle</td>
+                      <td align="right">$0.000170</td>
+                    </tr>
+                    <tr>
+                      <td>Per successful request, active seconds only</td>
+                      <td align="right">$0.00061</td>
+                    </tr>
+                    <tr>
+                      <td>One always-on GPU-hour at this overhead</td>
+                      <td align="right">$0.618</td>
+                    </tr>
+                    <tr>
+                      <td>Per request if that hour stayed as busy as c=4</td>
+                      <td align="right">$0.000119</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                Cold start was 47.1 s from the first ready check. The container
+                was gone 447 s after the last response, longer than the
+                configured 300 s window.
+              </p>
+              <h2>What worked</h2>
+              <ul>
+                <li>25/25 requests succeeded. No timeouts.</li>
+                <li>
+                  The billing report moved during the run and matched the clock:
+                  about 518 s of T4 at $0.59 versus 539 s measured, including
+                  poll delay.
+                </li>
+                <li>
+                  Sustained concurrency raised aggregate output from 3.4 tok/s
+                  to 30 tok/s. p50 stayed near 1 s.
+                </li>
+              </ul>
+              <h2>What failed or stayed unverified</h2>
+              <ul>
+                <li>
+                  Idle until the container disappeared was 447 s, not the
+                  configured 300 s. The report still matches the longer clock.
+                </li>
+                <li>
+                  p95 is not reported. Latency is not the claim of this phase.
+                </li>
+                <li>
+                  The always-on figure is arithmetic. We did not leave the GPU
+                  up for an hour.
+                </li>
+                <li>
+                  One burst only. A second cold start after this scale-down was
+                  not run.
+                </li>
+              </ul>
+              <h2>Decision</h2>
+              <p>
+                For a 25-request burst, idle is about <strong>83%</strong> of
+                the bill ($0.074 of $0.089). On-demand cost is
+                <strong>$0.0036 per success</strong>. The same sustained pace,
+                held for a full hour, would be about
+                <strong>$0.00012 per success</strong>. Scale this T4 to zero
+                between bursts. Keeping it up is the cheaper path only when work
+                keeps arriving.
+              </p>
+              <h2>Limitation</h2>
+              <p>
+                Single T4, one short prompt, 32 output tokens, concurrency 4.
+                Egress is in the session total and is negligible. Volume storage
+                did not move.
+              </p>
+              <h2>How to reproduce</h2>
+              <p>
+                From <code>open-llm-inference-platform</code>, with the app
+                deployed and no container already running:
+              </p>
+              <pre><code class="language-bash">python -m serving.clients.capacity_cost --out-name session
+</code></pre>
+              <h2>Next step</h2>
+              <p>
+                Stage 9: production-readiness review across the checks from
+                Stages 1–8.
+              </p>
+            </div>
+          </article>
+          <article id="serving-9">
+            <div class="phase">Serving · Step 09</div>
+            <h1>Readiness review</h1>
+            <div class="intro">
+              <h3>What is safe to claim?</h3>
+              <p>
+                I reviewed existing evidence for one operator, one gateway
+                process and one T4. Caller authentication, a shared cap across
+                workers and restart behavior under load remain unverified. This
+                review added no new load test.
+              </p>
+            </div>
+            <div class="row">
+              <h3>Experiment notes</h3>
+              <a
+                href="https://github.com/chistym17/llm-inference-lab/tree/main/experiments/v2/09_production_readiness"
+                >GitHub source ↗</a
+              >
+            </div>
+            <div class="notes">
+              <h2>What we did</h2>
+              <p>
+                Reviewed the integrated gateway and Modal vLLM path against the
+                Stage 9 checklist. No new load was run. Each row cites a result
+                file from Phases 1–8. A row with no file stays unverified.
+              </p>
+              <p>
+                Model <code>Qwen/Qwen2.5-1.5B-Instruct</code>, one NVIDIA T4
+                (Modal), vLLM 0.11.0, float16, local FastAPI in front. Gateway
+                time is the HTTP path, not GPU-kernel time.
+              </p>
+              <h2>Checklist</h2>
+              <div class="wide">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Area</th>
+                      <th>Verdict</th>
+                      <th>Evidence</th>
+                      <th>Limit</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Correctness</td>
+                      <td>Verified for the smoke</td>
+                      <td><code>results/v2/phase-1/smoke_test.json</code></td>
+                      <td>
+                        n=1 direct chat, n=3 gateway chats. Path check, not a
+                        quality eval
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>Streaming</td>
+                      <td>Verified for a short reply</td>
+                      <td>
+                        <code>results/v2/phase-3/streaming_compare.json</code>
+                      </td>
+                      <td>8 pairs, ~10 completion tokens</td>
+                    </tr>
+                    <tr>
+                      <td>Cancellation</td>
+                      <td>Partial</td>
+                      <td><code>results/v2/phase-7/cancel.json</code></td>
+                      <td>
+                        Engine running-count dropped. Abort counter did not
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>Latency</td>
+                      <td>Verified for a short chat</td>
+                      <td>
+                        <code>results/v2/phase-2/latency_compare.json</code>
+                      </td>
+                      <td>n=10. Gateway add-on is tens of ms, not GPU time</td>
+                    </tr>
+                    <tr>
+                      <td>Load</td>
+                      <td>Verified inside this grid</td>
+                      <td>
+                        <code>results/v2/phase-4/closed_c1_n10.json</code>,
+                        <code>closed_c4_n20.json</code>,
+                        <code>closed_c8_n24.json</code>,
+                        <code>open_rps2_n20.json</code>
+                      </td>
+                      <td>One prompt size. c=4 p95 was a heavy tail</td>
+                    </tr>
+                    <tr>
+                      <td>Overload</td>
+                      <td>Verified at cap 6</td>
+                      <td>
+                        <code>results/v2/phase-5/admit6_c16.json</code>,
+                        <code>recovery_c1.json</code>
+                      </td>
+                      <td>Per process, JSON only, n=32</td>
+                    </tr>
+                    <tr>
+                      <td>Reliability</td>
+                      <td>Partial</td>
+                      <td>
+                        <code>results/v2/phase-6/upstream_timeout.json</code>,
+                        <code>request_deadline.json</code>;
+                        <code>results/v2/phase-7/upstream_down.json</code>
+                      </td>
+                      <td>
+                        Gateway restart with requests in flight was not run
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>Observability</td>
+                      <td>Verified for counts</td>
+                      <td>
+                        <code>results/v2/phase-7/known_load.json</code>,
+                        <code>overload.json</code>
+                      </td>
+                      <td>
+                        Latency mean did not match p50 on the cold known-load
+                        run
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>Cost</td>
+                      <td>Verified for one burst</td>
+                      <td><code>results/v2/phase-8/session.json</code></td>
+                      <td>
+                        One 25-request lifecycle. Always-on hour was not
+                        purchased
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>Reproducibility</td>
+                      <td>Verified as docs</td>
+                      <td>
+                        Phase READMEs under <code>experiments/v2/</code> plus
+                        the raw JSON above
+                      </td>
+                      <td>
+                        Results are gitignored. Another person needs Modal
+                        credentials and a T4
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>Security</td>
+                      <td>Partial</td>
+                      <td>
+                        Phase 1 file for 413/400; code for the proxy token and
+                        <code>.gitignore</code>
+                      </td>
+                      <td>
+                        No caller auth on the local gateway. No abuse test
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <h2>What the files show</h2>
+              <p>
+                <strong>Correctness.</strong> Phase 1 smoke: direct health 200,
+                direct chat 200 (10 completion tokens), gateway chat 200, blank
+                message 422, oversized input 413, <code>max_tokens</code> over
+                the cap 400, three sequential chats all 200.
+              </p>
+              <p>
+                <strong>Streaming.</strong> Phase 3, n=8. Stream TTFT p50
+                <strong>501 ms</strong> versus non-stream total p50
+                <strong>716 ms</strong>. Mean <strong>9</strong> content chunks.
+                Inter-chunk gap p50 <strong>1.8 ms</strong>.
+              </p>
+              <p>
+                <strong>Cancellation.</strong> Phase 7 cancel: gateway
+                disconnect <strong>+1</strong>, vLLM running
+                <strong>0 → 1 → 0</strong> within 1 s,
+                <code>finished_reason=&quot;abort&quot;</code>
+                <strong>+0</strong>. Phase 6 slot recovery: after an abort, a
+                burst of 6 succeeded with <strong>0</strong> rejects
+                (<code>slot_recovery.json</code>). The request left the engine.
+                The abort counter is not the proof on this build. A CUDA kernel
+                already running was not shown to stop mid-step.
+              </p>
+              <p>
+                <strong>Latency.</strong> Phase 2, n=10 interleaved pairs.
+                Gateway client p50 <strong>716 ms</strong>, direct vLLM p50
+                <strong>672 ms</strong>, overhead p50 <strong>+44 ms</strong>.
+                Inside the gateway, <code>gateway_ms</code> p50
+                <strong>711 ms</strong> and <code>upstream_ms</code> p50
+                <strong>711 ms</strong>. The handler itself is about
+                <strong>0.2 ms</strong>.
+              </p>
+              <p>
+                <strong>Load.</strong> Phase 4, all successes. Closed c=1 n=10:
+                p50 <strong>1127 ms</strong>, p95 <strong>1295 ms</strong>, 27
+                tok/s. Closed c=4 n=20: p50 <strong>1336 ms</strong>, p95
+                <strong>9427 ms</strong>, 43 tok/s. Closed c=8 n=24: p50
+                <strong>1433 ms</strong>, p95 <strong>2200 ms</strong>,
+                <strong>155 tok/s</strong>. Open 2 rps n=20: p50
+                <strong>1214 ms</strong>, p95 <strong>1291 ms</strong>. The c=4
+                p95 is a tail, not the typical request.
+              </p>
+              <p>
+                <strong>Overload.</strong> Phase 5, closed c=16 n=32, cap
+                <strong>6</strong>. Accepted <strong>6</strong>, rejected
+                <strong>26</strong>, accepted p50 <strong>1977 ms</strong>, p95
+                <strong>1980 ms</strong>, against an unlimited p95 of
+                <strong>2172 ms</strong>. Recovery at c=1:
+                <strong>5/5</strong> ok, <strong>0</strong> rejects. Rejects are
+                immediate 429s. There is no queue. The cap is one gateway
+                process, not a fleet.
+              </p>
+              <p>
+                <strong>Reliability.</strong> A 3 s hop timeout returned
+                <strong>504</strong> <code>upstream_timeout</code> in
+                <strong>3011 ms</strong> and released the slot. A 3 s deadline
+                with a 120 s hop returned <strong>504</strong>
+                <code>request_deadline</code> in <strong>3014 ms</strong>. With
+                vLLM pointed at a closed port, <code>/health/live</code> stayed
+                <strong>200</strong> and <code>/health/ready</code> returned
+                <strong>503</strong>. Defaults stay hop timeout
+                <strong>120 s</strong> and deadline <strong>off</strong>. A
+                gateway crash mid-request was not measured.
+              </p>
+              <p>
+                <strong>Observability.</strong> Eight sequential successes
+                incremented the gateway ok counter by <strong>8</strong>.
+                Sixteen concurrent requests with the cap at 6 produced
+                <strong>6</strong> oks and <strong>10</strong> rejects, and both
+                counters matched. In-flight returned to <strong>0</strong>.
+              </p>
+              <p>
+                <strong>Cost.</strong> Phase 8 session, 25/25 ok. Modal report
+                delta <strong>$0.089</strong> (T4 $0.085, CPU $0.0018, memory
+                $0.0025, egress $0.0001). Idle until the container disappeared
+                was <strong>447 s</strong> and about <strong>83%</strong> of
+                that bill. On-demand cost <strong>$0.0036</strong> per success.
+                The same sustained pace held for an hour would be about
+                <strong>$0.00012</strong> per success. That hour was not run.
+              </p>
+              <h2>Security</h2>
+              <ul>
+                <li>
+                  The Modal server is not public.
+                  <code>unauthenticated=False</code>. The gateway sends
+                  <code>MODAL_PROXY_TOKEN</code> on the upstream hop.
+                </li>
+                <li>
+                  <code>.env</code> is gitignored. Result files are gitignored.
+                </li>
+                <li>
+                  Request size is bounded and was smoked: input over
+                  <code>GATEWAY_MAX_INPUT_CHARS</code> (8000) returns 413.
+                  <code>max_tokens</code> over
+                  <code>GATEWAY_MAX_TOKENS</code> (256) returns 400.
+                </li>
+                <li>
+                  The local gateway does not check caller identity. Binding it
+                  beyond localhost would expose the T4. That was not
+                  penetration-tested.
+                </li>
+              </ul>
+              <h2>Decision</h2>
+              <p>
+                Ready for one operator, one local gateway process, and one Modal
+                T4 serving <code>Qwen2.5-1.5B-Instruct</code>, for short chats
+                (<code>max_tokens</code> 32, and one measured 128-token cancel
+                stream), concurrency up to the in-flight cap of 6, with excess
+                calls rejected 429, a dead upstream reported as not-ready, and
+                the GPU scaled to zero between bursts.
+              </p>
+              <p>
+                Not ready as a multi-user public API. Not ready for more than
+                one gateway worker sharing one cap. Not ready to claim that
+                disconnect aborts a CUDA kernel already on the GPU. Not ready to
+                quote the always-on hourly price as a measured bill.
+              </p>
+              <h2>What stayed unverified</h2>
+              <ul>
+                <li>Gateway process restart while requests are in flight.</li>
+                <li>Caller authentication on the gateway.</li>
+                <li>Multi-worker or multi-GPU admission.</li>
+                <li>A purchased always-on hour.</li>
+                <li>
+                  Output quality beyond &quot;a completion came back.&quot;
+                </li>
+              </ul>
+              <h2>Next step</h2>
+              <p>
+                V2&#39;s serving phases are complete for the scope above.
+                Further work is a new scope: public auth, more than one worker,
+                or a longer always-on cost run.
+              </p>
+            </div>
+          </article>
+          <div class="row pager"></div>
+        </div>
+      </div>
+    </main>
+    <script src="guide.js"></script>
+  </body>
+</html>

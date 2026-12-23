@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Inference Lab — Qwen2.5 on a single T4</title>
+    <link rel="stylesheet" href="lab.css" />
+  </head>
+  <body id="overview">
+    <header class="wrap">
+      <a class="brand" href="#overview"
+        ><svg width="34" height="34" viewBox="0 0 34 34" fill="#205be5">
+          <path
+            d="M1 10 17 2 33 10 17 18Z M1 17 5 15 17 21 29 15 33 17 17 25Z M1 24 5 22 17 28 29 22 33 24 17 32Z"
+          /></svg
+        >Inference Lab</a
+      >
+      <nav>
+        <a href="#overview">Overview</a><a href="#engine">Engine</a
+        ><a href="#serving">Serving</a><a href="#cost">Cost</a>
+      </nav>
+      <a class="guide" href="guide.html">Experiment guide</a
+      ><a class="repo" href="https://github.com/chistym17/llm-inference-lab"
+        >GitHub ↗</a
+      >
+    </header>
+    <main>
+      <div class="hero">
+        <canvas aria-hidden="true"></canvas>
+        <div class="wrap">
+          <h1>LLM inference<br />on a single T4</h1>
+          <p>
+            32 concurrent requests. 45.6× the total throughput of one.
+            What happens when the API hits its limit?
+          </p>
+          <div class="tags">
+            <span
+              ><svg viewBox="0 0 20 20">
+                <path
+                  d="M10 1 18 5.5V15L10 19 2 15V5.5Z M2 5.5 10 10 18 5.5 M10 10V19"
+                /></svg
+              >Qwen2.5-1.5B-Instruct</span
+            >
+            <span
+              ><svg viewBox="0 0 20 20">
+                <path
+                  d="M4 4H16V16H4Z M7 7H13V13H7Z M7 1V4M13 1V4M7 16V19M13 16V19M1 7H4M1 13H4M16 7H19M16 13H19"
+                /></svg
+              >NVIDIA T4</span
+            >
+            <span
+              ><svg viewBox="0 0 20 20">
+                <path d="M11 1 3 11H9L8 19 17 8H11Z" /></svg
+              >vLLM</span
+            >
+          </div>
+          <div class="actions">
+            <a class="primary" href="#engine">Explore results ↓</a
+            ><a href="guide.html">Read all 19 steps →</a>
+          </div>
+        </div>
+      </div>
+      <div class="wrap">
+        <section id="engine">
+          <div class="phase">Phase 01</div>
+          <div class="row">
+            <h2>Inference engine</h2>
+            <a
+              href="https://github.com/chistym17/llm-inference-lab/tree/main/experiments/10_v1_report"
+              >Engine report ↗</a
+            >
+          </div>
+          <p>How much more text can one GPU generate when requests overlap?</p>
+          <div class="panel">
+            <div class="row">
+              <h3>Concurrency benchmark</h3>
+              <div class="switch">
+                <button aria-pressed="true">Throughput</button
+                ><button aria-pressed="false">Latency</button>
+              </div>
+            </div>
+            <div class="grid">
+              <div id="summary" aria-live="polite"></div>
+              <div id="plot"></div>
+            </div>
+            <div class="row readout" id="selected" aria-live="polite"></div>
+            <details>
+              <summary>View all six runs</summary>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Concurrent requests</th>
+                    <th>Total tok/s</th>
+                    <th>p50 (s)</th>
+                    <th>p95 (s)</th>
+                  </tr>
+                </thead>
+                <tbody id="runs"></tbody>
+              </table>
+              <p>
+                Each request generated 100 tokens using vLLM on Colab.
+                Throughput counts all output tokens divided by wall time.
+                Latency measures individual requests within each run.
+              </p>
+              <a
+                href="https://github.com/chistym17/llm-inference-lab/blob/main/results/phase-4/concurrency.csv"
+                >Source CSV ↗</a
+              >
+            </details>
+          </div>
+          <div class="panel explore">
+            <div class="row">
+              <h3>Prompt length and prefill</h3>
+              <a href="guide.html#engine-8">Method →</a>
+            </div>
+            <p>
+              Drag through six FP16 runs to see how much work the GPU did before
+              generating the first token.
+            </p>
+            <div class="row readout" id="prefill" aria-live="polite"></div>
+            <input
+              aria-label="Prompt length in tokens"
+              id="length"
+              type="range"
+              min="0"
+              max="5"
+              value="4"
+            />
+            <div class="row">
+              <small>32 tokens</small><small>1,024 tokens</small>
+            </div>
+          </div>
+          <div class="pair">
+            <div>
+              <h3>Longer prompts raised upfront cost</h3>
+              <p>
+                Increasing the prompt from 32 to 1,024 tokens made the initial
+                processing step (prefill) about 6.3× slower. Extra peak memory
+                grew about 32×.
+              </p>
+            </div>
+            <div>
+              <h3>4-bit weights saved memory at a cost</h3>
+              <p>
+                Switching from FP16 to NF4 reduced the model footprint from
+                2.875 to 1.045 GiB. Mean generation time rose from 2.291 to
+                5.136 seconds.
+              </p>
+            </div>
+          </div>
+        </section>
+        <section id="serving">
+          <div class="phase">Phase 02</div>
+          <div class="row">
+            <h2>Serving under load</h2>
+            <a
+              href="https://github.com/chistym17/llm-inference-lab/tree/main/experiments/v2/09_production_readiness"
+              >Readiness review ↗</a
+            >
+          </div>
+          <p>
+            I put a local FastAPI gateway in front of a private vLLM worker on
+            Modal. The gateway controls admission, streams tokens and tracks
+            disconnects.
+          </p>
+          <div class="flow">
+            <div>Client<small>16 concurrent</small></div>
+            →
+            <div>FastAPI<small>6 in flight</small></div>
+            →
+            <div>vLLM<small>One Modal T4</small></div>
+          </div>
+          <div class="panel explore">
+            <div class="row">
+              <h3>Compare admission limits</h3>
+              <div class="options" id="caps" aria-label="In-flight limit"></div>
+            </div>
+            <p>
+              Select a limit on simultaneous requests. Each block represents one
+              outcome from a 32-request test with 16 clients, grouped by status.
+            </p>
+            <div class="meter" aria-hidden="true"></div>
+            <div class="row readout" id="outcomes" aria-live="polite"></div>
+            <p id="trade"></p>
+            <a href="guide.html#serving-5">See the recovery test →</a>
+          </div>
+          <div class="pair">
+            <div>
+              <h3>What happens when the gateway fills up?</h3>
+              <p>
+                I sent 32 requests from 16 clients with a 32-token output limit.
+                At a cap of six, the gateway immediately returned HTTP 429 for
+                26 requests. The remaining six had lower tail latency, but total
+                throughput fell from 274.6 to 96.8 tok/s.
+              </p>
+            </div>
+            <div>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Cap</th>
+                    <th>Accepted</th>
+                    <th>Rejected</th>
+                    <th>Accepted p95</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>None</td>
+                    <td>32</td>
+                    <td>0</td>
+                    <td>2,172 ms</td>
+                  </tr>
+                  <tr>
+                    <td>4</td>
+                    <td>4</td>
+                    <td>28</td>
+                    <td>2,076 ms</td>
+                  </tr>
+                  <tr style="background: #eff5ff; font-weight: bold">
+                    <td>6</td>
+                    <td>6</td>
+                    <td>26</td>
+                    <td>1,980 ms</td>
+                  </tr>
+                  <tr>
+                    <td>8</td>
+                    <td>8</td>
+                    <td>24</td>
+                    <td>2,163 ms</td>
+                  </tr>
+                </tbody>
+              </table>
+              <a
+                href="https://github.com/chistym17/llm-inference-lab/tree/main/experiments/v2/05_admission_control"
+                >Admission test ↗</a
+              >
+            </div>
+          </div>
+          <div class="pair">
+            <div>
+              <h3>Streaming gave earlier feedback</h3>
+              <p>
+                In a separate chat test, the first streamed token arrived in 501
+                ms at the median. With streaming off, the client waited 716 ms
+                for the full response.
+              </p>
+            </div>
+            <div>
+              <h3>Disconnects freed gateway slots</h3>
+              <p>
+                vLLM’s running request count also dropped. Its abort counter
+                stayed flat, so the measurements can’t confirm exactly when GPU
+                computation stopped.
+              </p>
+            </div>
+          </div>
+        </section>
+        <section id="cost">
+          <div class="row">
+            <h2>What did 25 requests cost?</h2>
+            <a
+              href="https://github.com/chistym17/llm-inference-lab/tree/main/experiments/v2/08_capacity_cost"
+              >Billing analysis ↗</a
+            >
+          </div>
+          <p>
+            Modal billed $0.0892 for one burst, or $0.00357 per successful
+            request. The container stayed idle for 447.1 seconds before scaling
+            to zero.
+          </p>
+          <div class="panel">
+            <h3>Idle time accounted for about 83% of the bill</h3>
+            <div id="billing" aria-hidden="true"></div>
+            <div class="legend"></div>
+            <div class="options" id="costs"></div>
+            <p class="readout explore" id="price" aria-live="polite"></p>
+          </div>
+        </section>
+        <section class="row">
+          <div>
+            <h3>From the first token to the final bill</h3>
+            <p>
+              Explore the methods, raw measurements and limitations across all
+              19 steps.
+            </p>
+          </div>
+          <a class="primary" href="guide.html">Open experiment guide →</a>
+        </section>
+        <footer class="row">
+          <a href="#overview">Back to top ↑</a
+          ><a href="https://github.com/chistym17/llm-inference-lab"
+            >View project on GitHub ↗</a
+          >
+        </footer>
+      </div>
+    </main>
+    <script>
+      const canvas = document.querySelector("canvas"),
+        ctx = canvas.getContext("2d");
+      function wave() {
+        const w = canvas.clientWidth,
+          h = canvas.clientHeight,
+          d = Math.min(devicePixelRatio, 2);
+        canvas.width = w * d;
+        canvas.height = h * d;
+        ctx.scale(d, d);
+        for (let j = 0; j < 78; j++) {
+          const v = j / 77;
+          ctx.fillStyle = "rgba(25,91,237," + (0.36 + 0.55 * v) + ")";
+          ctx.beginPath();
+          for (let i = 0; i < w + 6; i += 5) {
+            const x = i / w,
+              y =
+                h *
+                (0.5 +
+                  0.8 *
+                    (-0.18 +
+                      0.38 * v +
+                      0.19 * Math.sin(7 * x - 1.9 * v) +
+                      0.128 * Math.sin(11 * x + 2.9 * v - 1.6) +
+                      0.055 * Math.cos(16 * x - 3 * v)));
+            const r = 0.65 + v * 0.94;
+            ctx.moveTo(i + r, y);
+            ctx.arc(i, y, r, 0, Math.PI * 2);
+          }
+          ctx.fill();
+        }
+      }
+      wave();
+      window.addEventListener("resize", wave);
+      // results/phase-4/concurrency.csv: concurrency, aggregate output, p50, p95
+      const data = [
+        [1, 31.37, 3.187, 3.187],
+        [2, 131.82, 1.508, 1.512],
+        [4, 262.08, 1.523, 1.523],
+        [8, 502.62, 1.584, 1.586],
+        [16, 899.9, 1.733, 1.745],
+        [32, 1431.73, 2.191, 2.202],
+      ];
+      document.querySelector("#runs").innerHTML = data
+        .map(
+          (row) =>
+            "<tr>" + row.map((n) => "<td>" + n + "</td>").join("") + "</tr>",
+        )
+        .join("");
+      const buttons = document.querySelectorAll(".switch button");
+      let selectedRun = 5;
+      function chart(mode) {
+        buttons.forEach((button, i) =>
+          button.setAttribute("aria-pressed", i === mode),
+        );
+        document.querySelector("#summary").innerHTML = mode
+          ? "<strong>2.191 s</strong><b>Median latency at 32 requests</b><p>The lowest median was 1.508 seconds at two concurrent requests. At higher concurrency, the median increased at every step.</p>"
+          : "<strong>45.6×</strong><b>Higher total throughput</b><p>Output climbed from 31.37 to 1,431.73 tokens per second as concurrency grew from 1 to 32.</p>";
+        const max = mode ? 4 : 1600,
+          unit = mode ? "s" : "tok/s";
+        const points = data.map((row, i) => [
+          20 * i,
+          100 - (row[mode + 1] * 100) / max,
+        ]);
+        const path = "M" + points.join(" L");
+        let html =
+          '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="shade" x2="0" y2="1"><stop stop-color="#347aff" stop-opacity=".26"/><stop offset="1" stop-color="#347aff" stop-opacity=".02"/></linearGradient></defs>';
+        let labels = '<div class="axis">Concurrent requests</div>';
+        for (let i = 0; i <= 4; i++) {
+          html +=
+            '<path d="M0 ' +
+            i * 25 +
+            'h100" stroke="#dbe3ef" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>';
+          labels +=
+            '<span class="tick" style="bottom:' +
+            i * 25 +
+            '%">' +
+            ((max * i) / 4).toLocaleString("en-US") +
+            (i === 4 ? " " + unit : "") +
+            "</span>";
+        }
+        html +=
+          '<path fill="url(#shade)" d="' +
+          path +
+          ' V100 H0Z"/><path fill="none" stroke="#205be5" stroke-width="3" vector-effect="non-scaling-stroke" d="' +
+          path +
+          '"/></svg>';
+        points.forEach(([x, y], i) => {
+          labels +=
+            '<span class="x" style="left:' +
+            x +
+            '%">' +
+            data[i][0] +
+            '</span><button class="point" style="left:' +
+            x +
+            "%;bottom:" +
+            (100 - y) +
+            '%" aria-label="' +
+            data[i][mode + 1] +
+            " " +
+            unit +
+            '"></button>';
+        });
+        document.querySelector("#plot").innerHTML = html + labels;
+        const dots = document.querySelectorAll(".point");
+        function show(i) {
+          selectedRun = i;
+          dots.forEach((dot, j) => dot.setAttribute("aria-pressed", i === j));
+          const [n, t, m, h] = data[i];
+          metrics("selected", {
+            "Concurrent requests": n,
+            "Total tok/s": t,
+            "Median latency": m + " s",
+            "95th percentile": h + " s",
+          });
+        }
+        dots.forEach((dot, i) => {
+          dot.onfocus = dot.onclick = () => show(i);
+        });
+        show(selectedRun);
+      }
+      buttons.forEach((button, i) => (button.onclick = () => chart(i)));
+      function metrics(id, values) {
+        document.getElementById(id).innerHTML = Object.entries(values)
+          .map(
+            ([label, value]) => "<div>" + label + "<b>" + value + "</b></div>",
+          )
+          .join("");
+      }
+      function choices(id, labels, start, render) {
+        const container = document.getElementById(id);
+        labels.forEach((label, i) => {
+          const button = document.createElement("button");
+          button.textContent = label;
+          button.onclick = () => {
+            Array.from(container.children).forEach((el, j) =>
+              el.setAttribute("aria-pressed", i === j),
+            );
+            render(i);
+          };
+          container.append(button);
+        });
+        container.children[start].click();
+      }
+      chart(0);
+      const slider = document.getElementById("length");
+      slider.oninput = () => {
+        const [tokens, time, memory] = [
+          [32, 58.69, 23.2],
+          [64, 62.65, 47],
+          [128, 61.86, 93.6],
+          [256, 70.67, 187.3],
+          [512, 154.11, 370.9],
+          [1024, 371.51, 741.9],
+        ][slider.value];
+        slider.setAttribute("aria-valuetext", tokens + " tokens");
+        metrics("prefill", {
+          "Prompt tokens": tokens,
+          "Mean prefill": time + " ms",
+          "Extra peak memory": memory + " MB",
+        });
+      };
+      slider.oninput();
+      choices("caps", ["Uncapped", "4", "6", "8"], 2, (i) => {
+        const [ok, p95, rate] = [
+          [32, 2172, 274.6],
+          [4, 2076, 61.5],
+          [6, 1980, 96.8],
+          [8, 2163, 118.2],
+        ][i];
+        document.querySelector(".meter").innerHTML =
+          '<i class="ok"></i>'.repeat(ok) + "<i></i>".repeat(32 - ok);
+        metrics("outcomes", {
+          Accepted: ok,
+          "Rejected (429)": 32 - ok,
+          "Accepted p95": p95 + " ms",
+          "Output tok/s": rate,
+        });
+        document.querySelector("#trade").textContent = i
+          ? "Accepted p95 was " +
+            (2172 - p95) +
+            " ms lower than the uncapped run. The gateway rejected " +
+            (32 - ok) +
+            " requests instead of queueing them."
+          : "All requests completed. This run had the highest total throughput and the highest accepted p95.";
+      });
+      const segments = [
+        ["Cold start", 47.1, "#163473"],
+        ["Light", 30.7, "#729ffb"],
+        ["Sustained", 13.9, "#20988d"],
+        ["Idle", 447.1, "#205be5"],
+      ];
+      choices("costs", ["Full session", "Active only"], 0, (i) => {
+        const parts = segments.slice(0, 4 - i);
+        document.querySelector("#billing").innerHTML = parts
+          .map(
+            ([, s, c]) =>
+              '<span style="flex:' + s + ";background:" + c + '"></span>',
+          )
+          .join("");
+        document.querySelector(".legend").innerHTML = parts
+          .map(
+            ([name, s, c]) =>
+              '<span><i style="background:' +
+              c +
+              '"></i>' +
+              name +
+              " · " +
+              s +
+              " s</span>",
+          )
+          .join("");
+        document.querySelector("#price").textContent = i
+          ? "$0.00061 per request excluding idle time. This estimate allocates the bill by elapsed time and includes cold start."
+          : "$0.00357 per request including idle time. The measured bill covers GPU, CPU, memory and network egress.";
+      });
+    </script>
+  </body>
+</html>
