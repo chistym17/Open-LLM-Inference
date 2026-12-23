@@ -1,5 +1,9 @@
 # Open LLM Inference Platform
 
+[**View interactive demo ↗**](https://chistym17.github.io/Open-LLM-Inference/) · [Explore all 19 experiment steps](https://chistym17.github.io/Open-LLM-Inference/guide.html)
+
+Compare throughput and latency across six concurrency levels, see how the gateway handled overload, and explore the cost of a 25-request session.
+
 A measured inference system for an open-weight model: how generation uses the GPU, then how a serving path behaves under **load, failure, and cost**.
 
 **Model:** `Qwen/Qwen2.5-1.5B-Instruct`  
